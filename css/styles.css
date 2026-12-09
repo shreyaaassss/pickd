@@ -125,11 +125,31 @@ h1, h2, h3, h4 { color: var(--heading); margin: 0; }
    Hero
    ========================================================= */
 .hero { margin-top: 22px; }
+.hero-slider { position: relative; border-radius: var(--radius-lg); overflow: hidden; background: #F3C3CF; }
+.hero-track { display: flex; transition: transform .6s cubic-bezier(.65,0,.35,1); touch-action: pan-y; }
+.hero-track.dragging { transition: none; }
+/* Each slide sets its own background-image inline; --size / --pos-m tune framing per photo */
 .hero-card {
-  position: relative; border-radius: var(--radius-lg); overflow: hidden;
+  position: relative; flex: 0 0 100%; min-width: 0;
   min-height: clamp(440px, 30vw, 580px); display: flex; align-items: center;
-  background: #F3C3CF url("../assets/img/hero.jpg") right top / cover no-repeat;
+  background-color: #F3C3CF; background-repeat: no-repeat;
+  background-size: var(--size, cover); background-position: right top;
 }
+/* Soft pink wash behind the copy so text stays readable on darker photos */
+.hero-card::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(90deg, rgba(255,240,246,.78) 0%, rgba(255,240,246,.55) 32%, rgba(255,240,246,0) 58%);
+}
+.hero-arrow {
+  position: absolute; top: 50%; transform: translateY(-50%); z-index: 2;
+  width: 48px; height: 48px; border-radius: 50%; background: rgba(255,255,255,.9);
+  box-shadow: var(--shadow); display: grid; place-items: center; color: var(--heading);
+  opacity: 0; transition: opacity .25s, background .2s;
+}
+.hero-slider:hover .hero-arrow, .hero-arrow:focus-visible { opacity: 1; }
+.hero-arrow:hover { background: #fff; }
+.hero-arrow.prev { left: 16px; }
+.hero-arrow.next { right: 16px; }
 .hero-content { position: relative; padding: 56px clamp(40px, 5vw, 88px); max-width: 640px; }
 .eyebrow {
   display: inline-flex; align-items: center; gap: 6px;
@@ -137,8 +157,8 @@ h1, h2, h3, h4 { color: var(--heading); margin: 0; }
   text-transform: uppercase; padding: 6px 12px; border-radius: 999px; margin-bottom: 18px;
 }
 .eyebrow .icon { width: 14px; height: 14px; fill: var(--highlight-text); stroke: none; }
-.hero h1 { font-family: var(--font-head); font-weight: 600; font-size: clamp(38px, 5vw, 60px); line-height: 1.04; letter-spacing: -.02em; }
-.hero h1 em { font-style: italic; color: var(--highlight-text); }
+.hero-title { font-family: var(--font-head); font-weight: 600; font-size: clamp(38px, 5vw, 60px); line-height: 1.04; letter-spacing: -.02em; }
+.hero-title em { font-style: italic; color: var(--highlight-text); }
 .hero p { font-size: 18px; margin: 16px 0 28px; max-width: 420px; color: var(--text); }
 .hero-ctas { display: flex; gap: 12px; flex-wrap: wrap; }
 .trust { display: flex; gap: 26px; margin-top: 34px; font-size: 13.5px; color: var(--heading); }
@@ -146,9 +166,14 @@ h1, h2, h3, h4 { color: var(--heading); margin: 0; }
 .trust .icon { width: 26px; height: 26px; padding: 5px; background: rgba(255,255,255,.7); border-radius: 8px; color: var(--cta); }
 
 
-.dots { display: flex; justify-content: center; gap: 6px; margin-top: 14px; }
-.dots i { width: 7px; height: 7px; border-radius: 4px; background: var(--border); transition: width .3s; }
-.dots i.on { width: 22px; background: var(--cta); }
+.dots { display: flex; justify-content: center; gap: 2px; margin-top: 8px; }
+/* 24px hit area (WCAG 2.5.8) around a small visual pill */
+.dots button { width: 24px; height: 24px; display: grid; place-items: center; transition: width .3s; }
+.dots button::after { content: ""; width: 8px; height: 8px; border-radius: 4px; background: var(--border); transition: width .3s, background .3s; }
+.dots button:hover::after { background: var(--highlight); }
+.dots button.on { width: 36px; }
+.dots button.on::after { width: 26px; background: var(--cta); }
+@media (prefers-reduced-motion: reduce) { .hero-track { transition: none; } }
 
 /* =========================================================
    Sections
@@ -362,8 +387,9 @@ h1, h2, h3, h4 { color: var(--heading); margin: 0; }
   .nav ul { gap: 8px; white-space: nowrap; }
   .hero-card {
     display: block; min-height: 0; padding-top: 250px;
-    background: #FFF0F6 url("../assets/img/hero.jpg") 78% top / auto 380px no-repeat;
+    background-color: #FFF0F6; background-size: auto 380px; background-position: var(--pos-m, 80%) top;
   }
+  .hero-arrow { display: none; }
   .hero-card::before { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255,240,246,0) 170px, #FFF0F6 330px); }
   .hero-content { padding: 0 24px 28px; }
   /* Phones: photo on top, copy below on solid pink, so text never covers the model's face. */

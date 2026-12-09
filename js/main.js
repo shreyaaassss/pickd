@@ -93,11 +93,83 @@ document.addEventListener("click", (e) => {
   }
 });
 
-// Hero dots (visual only, ready for a real slider)
-const dots = document.querySelectorAll(".dots i");
-let d = 0;
-setInterval(() => {
-  dots[d].classList.remove("on");
-  d = (d + 1) % dots.length;
-  dots[d].classList.add("on");
-}, 4000);
+// Hero slider: autoplay, arrows, dots, swipe and keyboard
+(function heroSlider() {
+  const hero = document.querySelector(".hero");
+  const track = document.getElementById("heroTrack");
+  if (!hero || !track) return;
+  const slides = [...track.children];
+  const dots = [...hero.querySelectorAll(".dots button")];
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const DELAY = 5000;
+  let index = 0, timer = null, hovering = false, focused = false;
+
+  function go(i) {
+    index = (i + slides.length) % slides.length;
+    track.style.transform = `translateX(${-index * 100}%)`;
+    slides.forEach((s, n) => {
+      const active = n === index;
+      s.setAttribute("aria-hidden", String(!active));
+      s.inert = !active; // keep off-screen links out of the tab order
+    });
+    dots.forEach((d, n) => {
+      d.classList.toggle("on", n === index);
+      n === index ? d.setAttribute("aria-current", "true") : d.removeAttribute("aria-current");
+    });
+  }
+  function stop() { clearInterval(timer); timer = null; }
+  function play() {
+    stop();
+    if (reduceMotion || hovering || focused || document.hidden) return;
+    timer = setInterval(() => go(index + 1), DELAY);
+  }
+  const nav = (i) => { go(i); play(); };
+
+  hero.querySelector(".hero-arrow.prev").addEventListener("click", () => nav(index - 1));
+  hero.querySelector(".hero-arrow.next").addEventListener("click", () => nav(index + 1));
+  dots.forEach((d, n) => d.addEventListener("click", () => nav(n)));
+
+  hero.addEventListener("mouseenter", () => { hovering = true; stop(); });
+  hero.addEventListener("mouseleave", () => { hovering = false; play(); });
+  hero.addEventListener("focusin", () => { focused = true; stop(); });
+  hero.addEventListener("focusout", (e) => { if (!hero.contains(e.relatedTarget)) { focused = false; play(); } });
+  document.addEventListener("visibilitychange", play);
+  hero.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowLeft") nav(index - 1);
+    if (e.key === "ArrowRight") nav(index + 1);
+  });
+
+  // Swipe (touch + mouse drag); vertical scrolling still works via touch-action: pan-y
+  let startX = 0, startY = 0, dx = 0, dragging = false, decided = false, horizontal = false;
+  track.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    startX = e.clientX; startY = e.clientY; dx = 0; dragging = true; decided = false; horizontal = false;
+    stop();
+  });
+  track.addEventListener("pointermove", (e) => {
+    if (!dragging) return;
+    dx = e.clientX - startX;
+    const dy = e.clientY - startY;
+    if (!decided && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) { decided = true; horizontal = Math.abs(dx) > Math.abs(dy); }
+    if (!horizontal) return;
+    track.classList.add("dragging");
+    track.style.transform = `translateX(calc(${-index * 100}% + ${dx}px))`;
+  });
+  const end = () => {
+    if (!dragging) return;
+    dragging = false;
+    track.classList.remove("dragging");
+    if (horizontal && Math.abs(dx) > track.clientWidth * 0.15) go(index + (dx < 0 ? 1 : -1));
+    else go(index);
+    play();
+  };
+  track.addEventListener("pointerup", end);
+  track.addEventListener("pointercancel", end);
+  track.addEventListener("pointerleave", end);
+  // A drag that ends on a link shouldn't also follow it
+  track.addEventListener("click", (e) => { if (horizontal && Math.abs(dx) > 8) { e.preventDefault(); horizontal = false; } }, true);
+  track.addEventListener("dragstart", (e) => e.preventDefault());
+
+  go(0);
+  play();
+})();

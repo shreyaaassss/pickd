@@ -100,25 +100,69 @@
 
 <main class="container">
 
-  <!-- Hero -->
-  <section class="hero">
-    <div class="hero-card">
-      <div class="hero-content">
-        <span class="eyebrow"><svg class="icon"><use href="#i-bolt"/></svg>Fashion in a flash</span>
-        <h1>Picked for you.<br/>At your door in <em>60 min.</em></h1>
-        <p>Trending styles from your favourite labels — delivered faster than you can decide what to wear.</p>
-        <div class="hero-ctas">
-          <a href="#picks" class="btn btn-primary">Shop Now <svg class="icon"><use href="#i-arrow"/></svg></a>
-          <a href="#how" class="btn btn-ghost">How it works</a>
+  <!-- Hero slider -->
+  <section class="hero" aria-roledescription="carousel" aria-label="Featured collections">
+    <div class="hero-slider">
+      <div class="hero-track" id="heroTrack" aria-live="off">
+        <div class="hero-card slide" role="group" aria-roledescription="slide" aria-label="1 of 4" style="background-image:url('assets/img/hero.jpg'); --pos-m:85%;">
+          <div class="hero-content">
+            <span class="eyebrow"><svg class="icon"><use href="#i-bolt"/></svg>Fashion in a flash</span>
+            <h1 class="hero-title">Picked for you.<br/>At your door in <em>60 min.</em></h1>
+            <p>Trending styles from your favourite labels — delivered faster than you can decide what to wear.</p>
+            <div class="hero-ctas">
+              <a href="#picks" class="btn btn-primary">Shop Now <svg class="icon"><use href="#i-arrow"/></svg></a>
+              <a href="#how" class="btn btn-ghost">How it works</a>
+            </div>
+            <div class="trust">
+              <span><svg class="icon"><use href="#i-clock"/></svg>60-min delivery</span>
+              <span><svg class="icon"><use href="#i-return"/></svg>Doorstep try-on</span>
+              <span><svg class="icon"><use href="#i-shield"/></svg>100% authentic</span>
+            </div>
+          </div>
         </div>
-        <div class="trust">
-          <span><svg class="icon"><use href="#i-clock"/></svg>60-min delivery</span>
-          <span><svg class="icon"><use href="#i-return"/></svg>Doorstep try-on</span>
-          <span><svg class="icon"><use href="#i-shield"/></svg>100% authentic</span>
+        <div class="hero-card slide" role="group" aria-roledescription="slide" aria-label="2 of 4" style="background-image:url('assets/img/hero-men.jpg'); --pos-m:100%;">
+          <div class="hero-content">
+            <span class="eyebrow"><svg class="icon"><use href="#i-bolt"/></svg>New for him</span>
+            <h2 class="hero-title">Street-ready.<br/>Delivered by <em>dinner.</em></h2>
+            <p>Overshirts, cargos and fresh kicks from labels you love — at your door in under an hour.</p>
+            <div class="hero-ctas">
+              <a href="#" class="btn btn-primary">Shop Men <svg class="icon"><use href="#i-arrow"/></svg></a>
+              <a href="#" class="btn btn-ghost">Explore New In</a>
+            </div>
+          </div>
+        </div>
+        <div class="hero-card slide" role="group" aria-roledescription="slide" aria-label="3 of 4" style="background-image:url('assets/img/hero-party.jpg'); --pos-m:76%;">
+          <div class="hero-content">
+            <span class="eyebrow"><svg class="icon"><use href="#i-bolt"/></svg>The party edit</span>
+            <h2 class="hero-title">Plans at 8?<br/>Dressed by <em>7:30.</em></h2>
+            <p>Satin, shimmer and statement pieces — rushed to you when the invite comes last minute.</p>
+            <div class="hero-ctas">
+              <a href="#" class="btn btn-primary">Shop Party Wear <svg class="icon"><use href="#i-arrow"/></svg></a>
+              <a href="#" class="btn btn-ghost">Browse Dresses</a>
+            </div>
+          </div>
+        </div>
+        <div class="hero-card slide" role="group" aria-roledescription="slide" aria-label="4 of 4" style="background-image:url('assets/img/hero-sneakers.jpg'); --pos-m:98%; --size:auto 100%; background-color:#EEBFC5;">
+          <div class="hero-content">
+            <span class="eyebrow"><svg class="icon"><use href="#i-bolt"/></svg>Sneaker drop</span>
+            <h2 class="hero-title">Fresh kicks,<br/><em>zero wait.</em></h2>
+            <p>The season's comfiest chunky pairs — try them on at your door and keep what fits.</p>
+            <div class="hero-ctas">
+              <a href="#" class="btn btn-primary">Shop Sneakers <svg class="icon"><use href="#i-arrow"/></svg></a>
+              <a href="#" class="btn btn-ghost">Size Guide</a>
+            </div>
+          </div>
         </div>
       </div>
+      <button class="hero-arrow prev" aria-label="Previous slide"><svg class="icon"><use href="#i-chev-left"/></svg></button>
+      <button class="hero-arrow next" aria-label="Next slide"><svg class="icon"><use href="#i-chev-right"/></svg></button>
     </div>
-    <div class="dots"><i class="on"></i><i></i><i></i><i></i></div>
+    <div class="dots" role="group" aria-label="Choose slide">
+      <button class="on" aria-label="Slide 1" aria-current="true"></button>
+      <button aria-label="Slide 2"></button>
+      <button aria-label="Slide 3"></button>
+      <button aria-label="Slide 4"></button>
+    </div>
   </section>
 
   <!-- Categories -->
