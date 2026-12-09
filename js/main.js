@@ -102,7 +102,7 @@ document.addEventListener("click", (e) => {
   const dots = [...hero.querySelectorAll(".dots button")];
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const DELAY = 5000;
-  let index = 0, timer = null, hovering = false, focused = false;
+  let index = 0, timer = null, focused = false;
 
   function go(i) {
     index = (i + slides.length) % slides.length;
@@ -120,7 +120,7 @@ document.addEventListener("click", (e) => {
   function stop() { clearInterval(timer); timer = null; }
   function play() {
     stop();
-    if (reduceMotion || hovering || focused || document.hidden) return;
+    if (reduceMotion || focused || document.hidden) return;
     timer = setInterval(() => go(index + 1), DELAY);
   }
   const nav = (i) => { go(i); play(); };
@@ -129,9 +129,8 @@ document.addEventListener("click", (e) => {
   hero.querySelector(".hero-arrow.next").addEventListener("click", () => nav(index + 1));
   dots.forEach((d, n) => d.addEventListener("click", () => nav(n)));
 
-  hero.addEventListener("mouseenter", () => { hovering = true; stop(); });
-  hero.addEventListener("mouseleave", () => { hovering = false; play(); });
-  hero.addEventListener("focusin", () => { focused = true; stop(); });
+  // Pause only for keyboard focus; a tap/click on a dot or arrow should not freeze the slideshow
+  hero.addEventListener("focusin", (e) => { if (e.target.matches(":focus-visible")) { focused = true; stop(); } });
   hero.addEventListener("focusout", (e) => { if (!hero.contains(e.relatedTarget)) { focused = false; play(); } });
   document.addEventListener("visibilitychange", play);
   hero.addEventListener("keydown", (e) => {
