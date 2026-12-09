@@ -145,14 +145,6 @@ h1, h2, h3, h4 { color: var(--heading); margin: 0; }
 .trust span { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
 .trust .icon { width: 26px; height: 26px; padding: 5px; background: rgba(255,255,255,.7); border-radius: 8px; color: var(--cta); }
 
-.hero-sale {
-  position: absolute; top: 0; right: 40px; background: var(--cta-hover); color: #fff;
-  padding: 18px 20px 20px; border-radius: 0 0 14px 14px; text-align: center; line-height: 1.1;
-}
-.hero-sale small { display: block; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; opacity: .85; }
-.hero-sale strong { display: block; font-family: var(--font-head); font-size: 22px; margin: 4px 0 8px; }
-.hero-sale .pct { font-family: var(--font-head); font-size: 38px; font-weight: 700; color: var(--border); }
-.hero-sale .pct sup { font-size: 16px; }
 
 .dots { display: flex; justify-content: center; gap: 6px; margin-top: 14px; }
 .dots i { width: 7px; height: 7px; border-radius: 4px; background: var(--border); transition: width .3s; }
@@ -374,11 +366,8 @@ h1, h2, h3, h4 { color: var(--heading); margin: 0; }
   }
   .hero-card::before { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255,240,246,0) 170px, #FFF0F6 330px); }
   .hero-content { padding: 0 24px 28px; }
-  /* Phones: photo on top (face top-right, sale tag in the empty pink top-left),
-     copy below on solid pink, so nothing ever covers the model's face. */
-  .hero-sale { right: auto; left: 20px; padding: 12px 14px 14px; }
-  .hero-sale .pct { font-size: 28px; }
-  .trust { gap: 14px; flex-wrap: wrap; }
+  /* Phones: photo on top, copy below on solid pink, so text never covers the model's face. */
+      .trust { gap: 14px; flex-wrap: wrap; }
   .rail { grid-auto-columns: 62%; }
   .rail-btn { display: none; }
   .cats { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 84px; overflow-x: auto; scrollbar-width: none; padding-bottom: 4px; }
