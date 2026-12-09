@@ -169,3 +169,7 @@ body { background: var(--bg); }
   .how-step, .feature { border-color: var(--sky); }
 }
 .dots button::after { background: #ACA9A4; } /* dots are buttons: keep them out of the sky-blue border colour */
+
+/* Discount badges (-40% etc.): maroon red with white text, 8.1:1 contrast */
+
+.tag-sale { background: #9B1B30; color: #fff; }
