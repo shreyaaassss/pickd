@@ -368,10 +368,15 @@ h1, h2, h3, h4 { color: var(--heading); margin: 0; }
   .nav { overflow-x: auto; scrollbar-width: none; }
   .nav .btn { display: none; }
   .nav ul { gap: 8px; white-space: nowrap; }
-  .hero-card { min-height: 600px; align-items: flex-end; background-position: 78% center; }
-  .hero-card::before { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(255,240,246,.97) 48%, rgba(255,240,246,0) 78%); }
-  .hero-content { padding: 30px 24px; }
-  .hero-sale { right: 18px; padding: 12px 14px 14px; }
+  .hero-card {
+    display: block; min-height: 0; padding-top: 250px;
+    background: #FFF0F6 url("../assets/img/hero.jpg") 78% top / auto 380px no-repeat;
+  }
+  .hero-card::before { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255,240,246,0) 170px, #FFF0F6 330px); }
+  .hero-content { padding: 0 24px 28px; }
+  /* Phones: photo on top (face top-right, sale tag in the empty pink top-left),
+     copy below on solid pink, so nothing ever covers the model's face. */
+  .hero-sale { right: auto; left: 20px; padding: 12px 14px 14px; }
   .hero-sale .pct { font-size: 28px; }
   .trust { gap: 14px; flex-wrap: wrap; }
   .rail { grid-auto-columns: 62%; }
@@ -394,7 +399,6 @@ h1, h2, h3, h4 { color: var(--heading); margin: 0; }
   .how-step:last-child { border-bottom: 0; }
   .how-step .num { grid-row: span 2; font-size: 30px; }
   .how-step h4 { margin: 0 0 2px; }
-  .hero-sale { right: 12px; }
   .features { grid-template-columns: 1fr; padding: 8px 0; row-gap: 0; }
   .feature { border-right: 0 !important; border-bottom: 1px solid var(--border-soft); padding: 14px 20px; }
   .feature:last-child { border-bottom: 0; }
