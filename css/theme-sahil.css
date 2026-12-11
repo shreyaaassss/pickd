@@ -1,0 +1,87 @@
+/* =========================================================
+   "Sahil" palette — toggled by the Sahil button (html.theme-sahil)
+   Black background · pink brand elements · white borders · white text
+   ========================================================= */
+.theme-sahil {
+  --s-bg: #000000;
+  --s-surface: #0E0E0E;      /* raised panels on black */
+  --s-pink: #FF4FA3;         /* logo, icons, accents (6.9:1 on black) */
+  --s-pink-btn: #D81B6A;     /* filled buttons: white text 4.9:1 */
+  --s-sky: #FFFFFF;          /* borders: white (was sky blue #6EC1F0) */
+  --s-text: #FFFFFF;
+  --s-soft: #B3B3B3;         /* de-emphasised white (struck MRP), 10:1 */
+  color-scheme: dark;
+}
+.theme-sahil body { background: var(--s-bg); color: var(--s-text); }
+.theme-sahil :focus-visible { outline-color: var(--s-pink); }
+
+/* Text: everything white */
+.theme-sahil .slide-copy p, .theme-sahil .eta-pill small, .theme-sahil .promise span,
+.theme-sahil .footer-brand p, .theme-sahil .footer ul a, .theme-sahil .footer-bottom,
+.theme-sahil .store-btn small, .theme-sahil .eyebrow, .theme-sahil .price-row b,
+.theme-sahil .promise b, .theme-sahil .sale { color: var(--s-text) !important; }
+.theme-sahil .price-row s { color: var(--s-soft); }
+.theme-sahil .search-panel input::placeholder, .theme-sahil .nl input::placeholder { color: var(--s-soft); }
+
+/* Pink brand elements */
+.theme-sahil .ticker { background: var(--s-pink-btn); }
+.theme-sahil .split-title b::after, .theme-sahil .nav a::after { background: var(--s-pink); }
+.theme-sahil .kicker .icon, .theme-sahil .eta-pill .bolt, .theme-sahil .eta-chip .icon { fill: var(--s-pink); }
+.theme-sahil .promise .icon { color: var(--s-pink); }
+.theme-sahil .count { background: var(--s-pink-btn); color: #fff; }
+.theme-sahil .btn { background: var(--s-pink-btn); color: #fff; }
+.theme-sahil .btn:hover { background: #B0124F; }
+.theme-sahil .btn-outline, .theme-sahil .btn-light { background: transparent; color: #fff; box-shadow: inset 0 0 0 1.5px var(--s-sky); }
+.theme-sahil .btn-outline:hover, .theme-sahil .btn-light:hover { background: var(--s-pink-btn); box-shadow: none; }
+.theme-sahil .tabs button[aria-pressed="true"] { background: var(--s-pink-btn); color: #fff; box-shadow: none; }
+.theme-sahil .dots button::after { background: rgba(255,255,255,.45); }
+.theme-sahil .dots button.on::after { background: var(--s-pink); }
+.theme-sahil .wish[aria-pressed="true"] .icon { fill: var(--s-pink); stroke: var(--s-pink); }
+.theme-sahil .add:hover, .theme-sahil .add.added { background: var(--s-pink-btn); color: #fff; }
+.theme-sahil .promo-cta { border-bottom-color: var(--s-pink); }
+.theme-sahil .sale { text-decoration: underline 2px var(--s-pink); text-underline-offset: 6px; }
+
+/* Black surfaces */
+.theme-sahil .header, .theme-sahil .drawer, .theme-sahil .footer { background: var(--s-bg); }
+.theme-sahil .icon-btn, .theme-sahil .socials a { color: #fff; }
+.theme-sahil .eta-pill, .theme-sahil .drawer-foot, .theme-sahil .promo-band, .theme-sahil .off { background: var(--s-surface); color: #fff; }
+.theme-sahil .slide { --panel: #000 !important; }          /* photo edge fades into black */
+.theme-sahil .product-media { background: var(--s-surface); }
+.theme-sahil .eta-chip, .theme-sahil .add { background: #000; color: #fff; }
+.theme-sahil .promo-band img { mix-blend-mode: normal; }
+.theme-sahil .toast { background: var(--s-surface); box-shadow: inset 0 0 0 1px var(--s-sky); }
+
+/* Sky-blue borders */
+.theme-sahil .header, .theme-sahil .search-panel { border-color: var(--s-sky); }
+.theme-sahil .search-panel form { border-bottom-color: var(--s-sky); }
+.theme-sahil #tees, .theme-sahil .promise { border-top-color: var(--s-sky); }
+.theme-sahil .footer { border-top: 1px solid var(--s-sky); }
+.theme-sahil .footer-bottom { border-top-color: var(--s-sky); }
+.theme-sahil .tabs button { box-shadow: inset 0 0 0 1px var(--s-sky); }
+.theme-sahil .tabs button:hover { box-shadow: inset 0 0 0 2px var(--s-sky); }
+.theme-sahil .eta-pill, .theme-sahil .off { box-shadow: inset 0 0 0 1px var(--s-sky); }
+.theme-sahil .product-media, .theme-sahil .cat img, .theme-sahil .edit { outline: 1px solid var(--s-sky); outline-offset: -1px; }
+.theme-sahil .edit::before { content: ""; position: absolute; inset: 0; z-index: 2; box-shadow: inset 0 0 0 1px var(--s-sky); pointer-events: none; }
+.theme-sahil .promo-band { border-block: 1px solid var(--s-sky); }
+.theme-sahil .drawer-head, .theme-sahil .drawer nav a { border-color: var(--s-sky); }
+.theme-sahil .nl input { border-color: var(--s-sky); }
+.theme-sahil .store-btn { border-color: var(--s-sky); }
+.theme-sahil .store-btn:hover { background: var(--s-surface); }
+.theme-sahil .hero { border-bottom: 1px solid var(--s-sky); }
+
+/* ---------- The "Sahil" toggle button ---------- */
+.sahil-toggle {
+  position: fixed; left: 16px; bottom: 16px; z-index: 70;
+  display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 20px 0 14px;
+  background: #0B0B0B; color: #fff; font-size: 14px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase;
+  box-shadow: 0 6px 20px rgba(0,0,0,.25);
+}
+.sahil-toggle::before { content: ""; width: 16px; height: 16px; border-radius: 50%; background: linear-gradient(135deg, #FF4FA3 50%, #FFFFFF 50%); box-shadow: 0 0 0 2px #fff; }
+.sahil-toggle:hover { background: #333; }
+.theme-sahil .sahil-toggle { background: var(--s-pink-btn); box-shadow: inset 0 0 0 1.5px var(--s-sky), 0 6px 20px rgba(0,0,0,.5); }
+
+/* Fixes after preview */
+.theme-sahil .cat img { mix-blend-mode: normal; background: #fff; }   /* multiply blend turns white cut-outs black */
+.theme-sahil .slide-media::before { display: none; }                  /* black→grey fade looked muddy */
+.theme-sahil .slide-media { border-left: 1px solid var(--s-sky); }
+@media (max-width: 900px) { .theme-sahil .slide-media { border-left: 0; border-bottom: 1px solid var(--s-sky); } }

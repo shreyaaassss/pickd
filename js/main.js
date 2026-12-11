@@ -248,5 +248,19 @@ searchBtn.addEventListener("click", () => {
   play();
 })();
 
+/* ---------- "Sahil" palette toggle ---------- */
+(function sahilTheme() {
+  const btn = $("#sahilBtn"), root = document.documentElement;
+  const logos = [[".logo img", "black"], [".drawer-head img", "black"], [".footer-brand img", "white"]];
+  function apply(on) {
+    root.classList.toggle("theme-sahil", on);
+    btn.setAttribute("aria-pressed", String(on));
+    logos.forEach(([sel, base]) => { const img = $(sel); if (img) img.src = `assets/logo/pickd-logo-${on ? "pink" : base}.svg`; });
+    try { localStorage.setItem("pickd-theme", on ? "sahil" : "default"); } catch (e) {}
+  }
+  btn.addEventListener("click", () => { apply(!root.classList.contains("theme-sahil")); showToast(root.classList.contains("theme-sahil") ? "Sahil palette on" : "Original palette on"); });
+  apply(root.classList.contains("theme-sahil"));
+})();
+
 render("all");
 renderTees();
