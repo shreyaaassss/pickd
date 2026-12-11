@@ -78,6 +78,9 @@
 }
 .sahil-toggle::before { content: ""; width: 16px; height: 16px; border-radius: 50%; background: linear-gradient(135deg, #FF4FA3 50%, #FFFFFF 50%); box-shadow: 0 0 0 2px #fff; }
 .sahil-toggle:hover { background: #333; }
+.sahil-toggle { touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+.sahil-toggle.dragging { cursor: grabbing; box-shadow: 0 12px 32px rgba(0,0,0,.35); transform: scale(1.04); }
+@media (prefers-reduced-motion: no-preference) { .sahil-toggle { transition: background .2s, transform .15s; } }
 .theme-sahil .sahil-toggle { background: var(--s-pink-btn); box-shadow: inset 0 0 0 1.5px var(--s-sky), 0 6px 20px rgba(0,0,0,.5); }
 
 /* Fixes after preview */

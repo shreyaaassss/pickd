@@ -2,3 +2,8 @@
 
 # design source files (not for publishing)
 *.pdf
+
+# Clerk: keys and local CLI state never go to GitHub
+.env
+.env.*
+.clerk/

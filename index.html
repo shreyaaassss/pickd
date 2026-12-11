@@ -9,9 +9,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=586dfdca" />
-  <link rel="stylesheet" href="css/shop.css?v=586dfdca" />
-  <link rel="stylesheet" href="css/theme-sahil.css?v=586dfdca" />
+  <link rel="stylesheet" href="css/styles.css?v=27504c4a" />
+  <link rel="stylesheet" href="css/shop.css?v=27504c4a" />
+  <link rel="stylesheet" href="css/theme-sahil.css?v=27504c4a" />
   <script>try{if(localStorage.getItem("pickd-theme")==="sahil")document.documentElement.classList.add("theme-sahil")}catch(e){}</script>
 </head>
 <body>
@@ -71,7 +71,9 @@
       <button class="icon-btn" id="searchBtn" aria-label="Search" aria-expanded="false" aria-controls="searchPanel"><svg class="icon"><use href="#i-search"/></svg></button>
       <a href="bag.html#wishlist" class="icon-btn hide-sm" aria-label="Wishlist"><svg class="icon"><use href="#i-heart"/></svg><span class="count" id="wishCount" hidden>0</span></a>
       <a href="bag.html" class="icon-btn" aria-label="Bag" data-bag-link><svg class="icon"><use href="#i-bag"/></svg><span class="count" id="bagCount" hidden>0</span></a>
-      <a href="#" class="icon-btn hide-sm" aria-label="Account"><svg class="icon"><use href="#i-user"/></svg></a>
+      <button type="button" class="icon-btn hide-sm" aria-label="Sign in" data-account><svg class="icon"><use href="#i-user"/></svg></button>
+      <div class="org-slot" id="orgSwitcher" hidden></div>
+      <div class="user-slot" id="userButton" hidden></div>
     </nav>
   </div>
   <div class="search-panel" id="searchPanel" hidden>
@@ -103,7 +105,7 @@
     <a href="#tees" data-tee="back">Back Print</a><a href="#tees" data-tee="front">Front Print</a>
     <a href="#tees" data-tee="black">Black Tees</a><a href="#tees" data-tee="white">White Tees</a>
   </nav>
-  <div class="drawer-foot"><a href="#">Track order</a><a href="#">Account</a><a href="#">Help</a></div>
+  <div class="drawer-foot"><a href="#">Track order</a><button type="button" class="drawer-link" data-account>Sign in</button><a href="#">Help</a></div>
 </aside>
 
 <main id="main">
@@ -253,8 +255,10 @@
   <svg class="icon"><use href="#i-check"/></svg><span id="toastMsg">Added to bag</span><a href="bag.html">View bag</a>
 </div>
 
-<script src="js/data.js?v=586dfdca"></script>
-<script src="js/store.js?v=586dfdca"></script>
-<script src="js/main.js?v=586dfdca"></script>
+<script src="js/data.js?v=27504c4a"></script>
+<script src="js/store.js?v=27504c4a"></script>
+<script src="js/clerk-config.js?v=27504c4a"></script>
+<script src="js/auth.js?v=27504c4a"></script>
+<script src="js/main.js?v=27504c4a"></script>
 </body>
 </html>

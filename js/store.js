@@ -253,8 +253,61 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeShe
     logos.forEach(([sel, base]) => $$(sel).forEach((img) => { img.src = `assets/logo/pickd-logo-${on ? "pink" : base}.svg`; }));
     try { localStorage.setItem("pickd-theme", on ? "sahil" : "default"); } catch (e) {}
   }
-  btn.addEventListener("click", () => { apply(!root.classList.contains("theme-sahil")); showToast(root.classList.contains("theme-sahil") ? "Sahil palette on" : "Original palette on"); });
+  let dragged = false;
+  btn.addEventListener("click", (e) => {
+    if (dragged) { dragged = false; e.preventDefault(); return; } // the end of a drag isn't a tap
+    apply(!root.classList.contains("theme-sahil")); showToast(root.classList.contains("theme-sahil") ? "Sahil palette on" : "Original palette on");
+  });
   apply(root.classList.contains("theme-sahil"));
+
+  /* Movable: drag it anywhere (mouse or touch), or focus it and use the arrow keys.
+     The spot is remembered across pages and kept on screen when the window changes size. */
+  const POS = "pickd-sahil-pos", GAP = 8;
+  function place(x, y, save) {
+    const maxX = innerWidth - btn.offsetWidth - GAP, maxY = innerHeight - btn.offsetHeight - GAP;
+    x = Math.round(Math.max(GAP, Math.min(maxX, x))); y = Math.round(Math.max(GAP, Math.min(maxY, y)));
+    btn.style.left = x + "px"; btn.style.top = y + "px"; btn.style.right = "auto"; btn.style.bottom = "auto";
+    if (save) LS.set(POS, { x: x / innerWidth, y: y / innerHeight });
+  }
+  const restore = () => { const p = LS.get(POS, null); if (p) place(p.x * innerWidth, p.y * innerHeight, false); };
+  restore();
+  addEventListener("resize", restore);
+
+  let start = null;
+  btn.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    const r = btn.getBoundingClientRect();
+    start = { px: e.clientX, py: e.clientY, x: r.left, y: r.top, id: e.pointerId };
+    dragged = false;
+    if (e.pointerType === "mouse") e.preventDefault(); // stop the browser's own drag-and-drop taking over
+    btn.setPointerCapture(e.pointerId); // keep following a fast mouse even once it leaves the button
+  });
+  btn.addEventListener("pointermove", (e) => {
+    if (!start || e.pointerId !== start.id) return;
+    const dx = e.clientX - start.px, dy = e.clientY - start.py;
+    if (!dragged && Math.hypot(dx, dy) < 6) return;
+    if (!dragged) { dragged = true; btn.classList.add("dragging"); }
+    place(start.x + dx, start.y + dy, false);
+  });
+  const end = (e) => {
+    if (!start || e.pointerId !== start.id) return;
+    if (dragged) { const r = btn.getBoundingClientRect(); place(r.left, r.top, true); btn.classList.remove("dragging"); }
+    start = null;
+  };
+  btn.addEventListener("pointerup", end);
+  btn.addEventListener("dragstart", (e) => e.preventDefault());
+  btn.addEventListener("pointercancel", (e) => { end(e); dragged = false; });
+
+  const hint = document.createElement("span");
+  hint.id = "sahilHint"; hint.className = "sr-only"; hint.textContent = "Drag to move, or use the arrow keys";
+  btn.after(hint); btn.setAttribute("aria-describedby", "sahilHint");
+  btn.addEventListener("keydown", (e) => {
+    const step = e.shiftKey ? 64 : 16, d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+    if (!d) return;
+    e.preventDefault();
+    const r = btn.getBoundingClientRect();
+    place(r.left + d[0], r.top + d[1], true);
+  });
 })();
 
 /* ---------- Delivery location (header pill) ---------- */

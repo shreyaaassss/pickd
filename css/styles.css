@@ -128,7 +128,15 @@ ul { list-style: none; margin: 0; padding: 0; }
 .drawer nav { display: flex; flex-direction: column; padding: 8px 0; }
 .drawer nav a { display: flex; align-items: center; min-height: 52px; padding: 0 20px; font-size: 15px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; border-bottom: 1px solid var(--grey); }
 .drawer-foot { margin-top: auto; display: flex; flex-wrap: wrap; gap: 0 16px; padding: 16px 20px; background: var(--grey); }
-.drawer-foot a { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; }
+.drawer-foot a, .drawer-foot .drawer-link { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; }
+.drawer-foot .drawer-link { padding: 0; background: none; border: 0; color: inherit; font-family: inherit; cursor: pointer; }
+/* Clerk user button (signed in) */
+.user-slot { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
+.user-slot[hidden] { display: none; }
+.org-slot { display: inline-flex; align-items: center; min-height: 44px; margin-right: 4px; }
+.org-slot[hidden] { display: none; }
+@media (max-width: 1024px) { .org-slot { display: none !important; } }
+@media (max-width: 640px) { .user-slot { display: none !important; } }
 
 /* ---------- Hero ---------- */
 .hero { position: relative; }
