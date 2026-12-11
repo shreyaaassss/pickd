@@ -33,6 +33,14 @@
     };
   };
 
+  // GitHub Pages serves pickd from /pickd/, so Clerk's default "/" would land on a 404.
+  // After sign-in, sign-up or sign-out, come back to the pickd page the shopper was on.
+  const here = () => {
+    const u = new URL(location.href);
+    [...u.searchParams.keys()].filter((k) => k.startsWith("__clerk")).forEach((k) => u.searchParams.delete(k));
+    return u.toString();
+  };
+
   let clerk = null;
   function render() {
     const signedIn = !!(clerk && clerk.isSignedIn);
@@ -43,21 +51,22 @@
       else b.textContent = signedIn ? "My account" : "Sign in";
       b.setAttribute("aria-label", signedIn ? "My account" : "Sign in");
     });
-    // Organizations: team switcher next to the user button (desktop header)
+    // Organizations (brand teams): switcher only for people who belong to one, not for shoppers
     const org = $("#orgSwitcher");
+    const inOrg = signedIn && clerk.user && (clerk.user.organizationMemberships || []).length > 0;
     if (org) {
-      org.hidden = !signedIn;
-      if (signedIn && !org.dataset.mounted) {
-        clerk.mountOrganizationSwitcher(org, { appearance: appearance(), afterSelectOrganizationUrl: location.href, afterCreateOrganizationUrl: location.href });
+      org.hidden = !inOrg;
+      if (inOrg && !org.dataset.mounted) {
+        clerk.mountOrganizationSwitcher(org, { appearance: appearance(), afterSelectOrganizationUrl: here(), afterCreateOrganizationUrl: here() });
         org.dataset.mounted = "1";
-      } else if (!signedIn && org.dataset.mounted) {
+      } else if (!inOrg && org.dataset.mounted) {
         clerk.unmountOrganizationSwitcher(org); delete org.dataset.mounted;
       }
     }
     if (!slot) return;
     slot.hidden = !signedIn;
     if (signedIn && !slot.dataset.mounted) {
-      clerk.mountUserButton(slot, { appearance: appearance(), afterSignOutUrl: location.href });
+      clerk.mountUserButton(slot, { appearance: appearance() });
       slot.dataset.mounted = "1";
     } else if (!signedIn && slot.dataset.mounted) {
       clerk.unmountUserButton(slot); delete slot.dataset.mounted;
@@ -86,7 +95,13 @@
 
   load(`https://${host}/npm/@clerk/ui@1/dist/ui.browser.js`)
     .then(() => load(`https://${host}/npm/@clerk/clerk-js@6/dist/clerk.browser.js`, { "data-clerk-publishable-key": key }))
-    .then(() => window.Clerk.load({ ui: { ClerkUI: window.__internal_ClerkUICtor }, appearance: appearance() }))
+    .then(() => window.Clerk.load({
+      ui: { ClerkUI: window.__internal_ClerkUICtor },
+      appearance: appearance(),
+      signInFallbackRedirectUrl: here(),
+      signUpFallbackRedirectUrl: here(),
+      afterSignOutUrl: here(),
+    }))
     .then(() => {
       clerk = window.Clerk;
       clerk.addListener(render);
