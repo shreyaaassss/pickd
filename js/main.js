@@ -1,20 +1,29 @@
 /* =========================================================
-   pickd — homepage (grids + hero slider)
+   pickd — homepage (Celestial Store grid + hero slider)
    ========================================================= */
 
 // Catalogue lives in data.js; shared helpers (card, bag, wishlist, menu, toast) in store.js
 
-const TAB_LABELS = { all: "all", shirts: "shirts", tops: "T-shirts and tops", bottoms: "jeans and trousers", dresses: "dresses", sneakers: "sneakers", accessories: "accessories",
-  back: "back print", front: "front print", black: "black", white: "white" };
+const TAB_LABELS = { all: "Celestial", back: "back print", front: "front print", black: "black", white: "white" };
 
-/* ---------- Product grid ---------- */
-const grid = $("#grid");
-
-/* ---------- Tee drop grid ---------- */
+/* ---------- Celestial Store grid ---------- */
 const teeGrid = $("#teeGrid"), teeMore = $("#teeMore");
 const TEE_PREVIEW = 12; // divisible by 6/4/3/2 columns, so no orphan row
 let teeTab = "all", teeExpanded = false;
+// Top menu underline follows the open filter. New In and Celestial Store both mean "all",
+// so for "all" the one last clicked keeps the underline.
+const navLinks = $$(".nav a[data-tee]");
+let allLink = navLinks[0];
+function syncNav() {
+  const on = teeTab === "all" ? allLink : navLinks.find((a) => a.dataset.tee === teeTab);
+  navLinks.forEach((a) => {
+    a.classList.toggle("active", a === on);
+    a === on ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current");
+  });
+}
+navLinks.forEach((a) => a.addEventListener("click", () => { if (a.dataset.tee === "all") allLink = a; }));
 function renderTees() {
+  syncNav();
   const list = teeTab === "all" ? TEES : TEES.filter((t) => t.tags.includes(teeTab));
   const shown = teeExpanded || teeTab !== "all" ? list : list.slice(0, TEE_PREVIEW);
   teeGrid.innerHTML = shown.map(card).join("");
@@ -29,25 +38,20 @@ $$("#tees .tabs button").forEach((b) => b.addEventListener("click", () => {
   renderTees();
 }));
 teeMore.addEventListener("click", () => { teeExpanded = !teeExpanded; renderTees(); });
-// Hero buttons can open the tee drop pre-filtered
-$$("[data-tee]").forEach((a) => a.addEventListener("click", () => $(`#tees .tabs button[data-tab="${a.dataset.tee}"]`).click()));
-
-function render(tab) {
-  const list = tab === "all" ? PRODUCTS : PRODUCTS.filter((p) => p.cat === tab);
-  grid.innerHTML = list.map(card).join("");
-  $("#gridStatus").textContent = `Showing ${list.length} ${TAB_LABELS[tab]} ${list.length === 1 ? "product" : "products"}`;
+// Menu links, style tiles, edits and hero buttons open the store pre-filtered
+$$("[data-tee]").forEach((a) => a.addEventListener("click", () => { $(`#tees .tabs button[data-tab="${a.dataset.tee}"]`).click(); closeDrawer(); }));
+// Other pages link to index.html#tees-back etc.
+const hashTab = () => (location.hash.match(/^#tees-(back|front|black|white)$/) || [])[1];
+function applyHash() {
+  const t = hashTab();
+  if (!t) return false;
+  teeTab = t;
+  $$("#tees .tabs button").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.tab === t)));
+  renderTees();
+  $("#tees").scrollIntoView();
+  return true;
 }
-
-function setTab(tab) {
-  $$("#trending .tabs button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.tab === tab)));
-  const active = $(`#trending .tabs button[data-tab="${tab}"]`);
-  active && active.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
-  render(tab);
-}
-
-$$("#trending .tabs button").forEach((b) => b.addEventListener("click", () => setTab(b.dataset.tab)));
-// Category tiles, editorial tiles, nav links etc. pre-filter the grid
-$$("[data-filter]").forEach((a) => a.addEventListener("click", () => { setTab(a.dataset.filter); closeDrawer(); }));
+addEventListener("hashchange", applyHash);
 
 /* ---------- Hero slider ---------- */
 (function heroSlider() {
@@ -128,5 +132,4 @@ $$("[data-filter]").forEach((a) => a.addEventListener("click", () => { setTab(a.
   play();
 })();
 
-render("all");
-renderTees();
+applyHash() || renderTees();

@@ -363,3 +363,10 @@ ul { list-style: none; margin: 0; padding: 0; }
 @media (max-width: 900px) {
   .slide-media::before { display: none; } /* photo bottom is floor/legs, so a fade there looks wrong */
 }
+
+/* Celestial-only homepage: photo tiles instead of product cut-outs */
+.cats-photo { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.cats-photo .cat { gap: 14px; }
+.cats-photo .cat img { aspect-ratio: 3 / 4; object-fit: cover; mix-blend-mode: normal; background: var(--grey-2); }
+.promo-band img { mix-blend-mode: normal; }
+@media (max-width: 900px) { .cats-photo .cat { flex-basis: 44%; } }

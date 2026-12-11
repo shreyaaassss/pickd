@@ -16,7 +16,7 @@
   }
 
   document.title = `${p.name} — pickd`;
-  const catLink = p.cat === "tees" ? "index.html#tees" : "index.html#trending";
+  const catLink = "index.html#tees";
   $("#crumbs").innerHTML = `<a href="index.html">Home</a><span aria-hidden="true">/</span><a href="${catLink}">${CAT_LABEL[p.cat]}</a><span aria-hidden="true">/</span><span aria-current="page">${esc(p.name)}</span>`;
 
   const d = describe(p);
@@ -162,6 +162,8 @@
   }
 
   // You may also like: same category first, then tees
-  const also = CATALOGUE.filter((x) => x.cat === p.cat && x.id !== p.id).concat(TEES.filter((x) => x.cat !== p.cat)).slice(0, 4);
+  // Most similar Celestial tees first: same print side and colour, then the rest
+  const score = (x) => (p.tags || []).filter((t) => (x.tags || []).includes(t)).length;
+  const also = CATALOGUE.filter((x) => x.id !== p.id).sort((a, b) => score(b) - score(a)).slice(0, 4);
   $("#also").innerHTML = also.map(card).join("");
 })();

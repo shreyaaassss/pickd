@@ -3,21 +3,6 @@
    Placeholder data: prices, stock and copy are for the prototype.
    ========================================================= */
 
-const PRODUCTS = [
-  { name: "Maroon Pinstripe Shirt",      cat: "shirts",      img: "p-maroon-shirt",   price: 1299, mrp: 2199, eta: 28 },
-  { name: "Black Knit Zip Polo",         cat: "tops",        img: "p-knit-polo",      price: 1199, mrp: 1999, eta: 34 },
-  { name: "Washed Black Baggy Jeans",    cat: "bottoms",     img: "p-black-jeans",    price: 1599, mrp: 2799, eta: 41 },
-  { name: "Floral Wrap Midi Dress",      cat: "dresses",     img: "p-wrap-dress",     price: 1499, mrp: 2499, eta: 22 },
-  { name: "Ribbed Square-Neck Crop Top", cat: "tops",        img: "p-crop-top",       price: 599,  mrp: 999,  eta: 19 },
-  { name: "Navy Textured Shirt",         cat: "shirts",      img: "p-navy-shirt",     price: 1199, mrp: 1899, eta: 37 },
-  { name: "Chunky Grey Runner Sneakers", cat: "sneakers",    img: "p-sneakers",       price: 2499, mrp: 3999, eta: 45 },
-  { name: "Beige Slim Stretch Trousers", cat: "bottoms",     img: "p-beige-trousers", price: 1399, mrp: 2299, eta: 31 },
-  { name: "Grey Oversized Hoodie",       cat: "tops",        img: "p-grey-hoodie",    price: 1299, mrp: 2199, eta: 26 },
-  { name: "White Slim Stretch Shirt",    cat: "shirts",      img: "p-white-shirt",    price: 999,  mrp: 1699, eta: 24 },
-  { name: "Quilted Chain Shoulder Bag",  cat: "accessories", img: "p-quilted-bag",    price: 1799, mrp: 2999, eta: 39 },
-  { name: "Wanderer Oversized Tee",      cat: "tops",        img: "p-graphic-tee",    price: 699,  mrp: 1199, eta: 18 },
-];
-
 // Celestial — the in-house graphic tee label (tags: colour + print side)
 const TEES = [
   { name: "Celestial Oversized Tee",      img: "tee-celestial",      tags: ["white", "back"],  price: 1199, mrp: 1999, eta: 24 },
@@ -46,20 +31,13 @@ const TEES = [
 });
 
 // Every product gets a stable id (its image name) for links and the bag
-[...PRODUCTS, ...TEES].forEach((p) => { p.id = p.img; });
-const CATALOGUE = [...TEES, ...PRODUCTS];
+// Celestial is the only label on pickd for now
+TEES.forEach((p) => { p.id = p.img; });
+const CATALOGUE = TEES;
 const getProduct = (id) => CATALOGUE.find((p) => p.id === id);
 
-const CAT_LABEL = {
-  tees: "Celestial Store", shirts: "Shirts", tops: "T-Shirts & Tops", bottoms: "Jeans & Trousers",
-  dresses: "Dresses", sneakers: "Sneakers", accessories: "Accessories",
-};
-
-const SIZES = {
-  tees: ["S", "M", "L", "XL", "XXL"], tops: ["S", "M", "L", "XL", "XXL"], shirts: ["S", "M", "L", "XL", "XXL"],
-  bottoms: ["28", "30", "32", "34", "36"], dresses: ["XS", "S", "M", "L", "XL"],
-  sneakers: ["UK 6", "UK 7", "UK 8", "UK 9", "UK 10"], accessories: ["One size"],
-};
+const CAT_LABEL = { tees: "Celestial Store" };
+const SIZES = { tees: ["S", "M", "L", "XL", "XXL"] };
 const sizesFor = (p) => SIZES[p.cat] || ["One size"];
 
 // Deterministic placeholder stock per size: 0 = sold out, 1–3 = "only N left"
@@ -72,22 +50,14 @@ function stockFor(p, size) {
 }
 
 function describe(p) {
-  if (p.cat === "tees") {
-    const side = p.tags.includes("back") ? "a large back print with a small chest logo" : "a front print";
-    const wash = /acid-wash/i.test(p.name) ? "acid-washed " : "";
-    return {
-      intro: `From Celestial, our in-house graphic tee label. Heavyweight ${wash}${p.tags[0]} cotton with ${side}, cut oversized with dropped shoulders.`,
-      fit: ["Fit: Oversized — pick your usual size for a relaxed drape, one size down for a closer fit", "Model is 6'0\" and wears size L"],
-      spec: ["Fabric: 100% cotton, 240 GSM", "Neck: Ribbed crew", "Sleeve: Half sleeve, dropped shoulder", `Print: ${p.tags.includes("back") ? "Back" : "Front"}, screen-printed`],
-      care: ["Machine wash cold, inside out", "Do not iron on the print"],
-    };
-  }
-  const fits = { shirts: "Slim / regular fit", tops: "Relaxed fit", bottoms: "Mid rise, relaxed leg", dresses: "Wrap fit, midi length", sneakers: "True to size", accessories: "One size" };
+  const back = p.tags.includes("back");
+  const side = back ? "a large back print with a small chest logo" : "a front print";
+  const wash = /acid-wash/i.test(p.name) ? "acid-washed " : "";
   return {
-    intro: `${p.name} from the pickd edit, picked from stores near you and delivered in under an hour.`,
-    fit: [`Fit: ${fits[p.cat] || "Regular fit"}`],
-    spec: [`Category: ${CAT_LABEL[p.cat]}`],
-    care: ["See the care label for washing instructions"],
+    intro: `From Celestial, our in-house graphic tee label. Heavyweight ${wash}${p.tags[0]} cotton with ${side}, cut oversized with dropped shoulders.`,
+    fit: ["Fit: Oversized — pick your usual size for a relaxed drape, one size down for a closer fit", "Model is 6'0\" and wears size L"],
+    spec: ["Fabric: 100% cotton, 240 GSM", "Neck: Ribbed crew", "Sleeve: Half sleeve, dropped shoulder", `Print: ${back ? "Back" : "Front"}, screen-printed`],
+    care: ["Machine wash cold, inside out", "Do not iron on the print"],
   };
 }
 

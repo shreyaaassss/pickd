@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>pickd — Fashion, delivered in minutes</title>
-  <meta name="description" content="pickd is quick-commerce fashion. Shop the latest styles and get them delivered in 60 minutes." />
+  <title>pickd — Celestial graphic tees, delivered in minutes</title>
+  <meta name="description" content="Shop Celestial graphic tees on pickd and get them delivered in 60 minutes across Bengaluru." />
   <link rel="icon" href="assets/logo/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=2ebdb0ae" />
-  <link rel="stylesheet" href="css/shop.css?v=2ebdb0ae" />
-  <link rel="stylesheet" href="css/theme-sahil.css?v=2ebdb0ae" />
+  <link rel="stylesheet" href="css/styles.css?v=93cdc994" />
+  <link rel="stylesheet" href="css/shop.css?v=93cdc994" />
+  <link rel="stylesheet" href="css/theme-sahil.css?v=93cdc994" />
   <script>try{if(localStorage.getItem("pickd-theme")==="sahil")document.documentElement.classList.add("theme-sahil")}catch(e){}</script>
 </head>
 <body>
@@ -78,19 +78,16 @@
     <form role="search" onsubmit="return false">
       <label for="q" class="sr-only">Search</label>
       <svg class="icon"><use href="#i-search"/></svg>
-      <input id="q" type="search" placeholder="Search shirts, baggy jeans, dresses…" />
+      <input id="q" type="search" placeholder="Search Celestial tees…" />
     </form>
   </div>
   <nav class="nav" aria-label="Categories">
-    <a href="#" class="active" aria-current="page">New In</a>
-    <a href="#tees">Celestial Store</a>
-    <a href="#">Men</a>
-    <a href="#">Women</a>
-    <a href="#trending" data-filter="shirts">Shirts</a>
-    <a href="#trending" data-filter="bottoms">Jeans</a>
-    <a href="#trending" data-filter="sneakers">Sneakers</a>
-    <a href="#trending" data-filter="accessories">Accessories</a>
-    <a href="#" class="sale">Sale</a>
+    <a href="#tees" class="active" aria-current="true" data-tee="all">New In</a>
+    <a href="#tees" data-tee="all">Celestial Store</a>
+    <a href="#tees" data-tee="back">Back Print</a>
+    <a href="#tees" data-tee="front">Front Print</a>
+    <a href="#tees" data-tee="black">Black Tees</a>
+    <a href="#tees" data-tee="white">White Tees</a>
   </nav>
 </header>
 
@@ -102,11 +99,9 @@
     <button class="icon-btn" id="drawerClose" aria-label="Close menu"><svg class="icon"><use href="#i-close"/></svg></button>
   </div>
   <nav aria-label="Menu">
-    <a href="#">New In</a><a href="#tees">Celestial Store</a><a href="#">Men</a><a href="#">Women</a>
-    <a href="#trending" data-filter="shirts">Shirts</a><a href="#trending" data-filter="tops">T-Shirts &amp; Tops</a>
-    <a href="#trending" data-filter="bottoms">Jeans &amp; Trousers</a><a href="#trending" data-filter="dresses">Dresses</a>
-    <a href="#trending" data-filter="sneakers">Sneakers</a><a href="#trending" data-filter="accessories">Accessories</a>
-    <a href="#" class="sale">Sale</a>
+    <a href="#tees" data-tee="all">New In</a><a href="#tees" data-tee="all">Celestial Store</a>
+    <a href="#tees" data-tee="back">Back Print</a><a href="#tees" data-tee="front">Front Print</a>
+    <a href="#tees" data-tee="black">Black Tees</a><a href="#tees" data-tee="white">White Tees</a>
   </nav>
   <div class="drawer-foot"><a href="#">Track order</a><a href="#">Account</a><a href="#">Help</a></div>
 </aside>
@@ -159,43 +154,41 @@
     </div>
   </section>
 
-  <!-- Shop by category -->
+  <!-- Shop by style (Celestial) -->
   <section class="section wrap">
-    <h2 class="split-title"><span>Shop by</span> <b>Category</b></h2>
-    <div class="cats">
-      <a href="#tees" class="cat"><span>T-Shirts</span><img src="assets/img/cat-tshirts.jpg" alt="" loading="lazy" /></a>
-      <a href="#trending" class="cat" data-filter="shirts"><span>Shirts</span><img src="assets/img/cat-shirts.jpg" alt="" loading="lazy" /></a>
-      <a href="#trending" class="cat" data-filter="bottoms"><span>Jeans</span><img src="assets/img/cat-jeans.jpg" alt="" loading="lazy" /></a>
-      <a href="#trending" class="cat" data-filter="dresses"><span>Dresses</span><img src="assets/img/cat-dresses.jpg" alt="" loading="lazy" /></a>
-      <a href="#trending" class="cat" data-filter="sneakers"><span>Sneakers</span><img src="assets/img/cat-sneakers.jpg" alt="" loading="lazy" /></a>
-      <a href="#trending" class="cat" data-filter="accessories"><span>Bags</span><img src="assets/img/cat-bags.jpg" alt="" loading="lazy" /></a>
+    <h2 class="split-title"><span>Shop by</span> <b>Style</b></h2>
+    <div class="cats cats-photo">
+      <a href="#tees" class="cat" data-tee="back"><img src="assets/img/tee-horses.jpg" alt="" loading="lazy" /><span>Back Print</span></a>
+      <a href="#tees" class="cat" data-tee="front"><img src="assets/img/tee-the-eyes.jpg" alt="" loading="lazy" /><span>Front Print</span></a>
+      <a href="#tees" class="cat" data-tee="black"><img src="assets/img/tee-forged-by-fate.jpg" alt="" loading="lazy" /><span>Black Tees</span></a>
+      <a href="#tees" class="cat" data-tee="white"><img src="assets/img/tee-gods-creation.jpg" alt="" loading="lazy" /><span>White Tees</span></a>
     </div>
   </section>
 
   <!-- Promo band -->
-  <a href="#trending" class="promo-band" data-filter="all">
-    <span class="promo-left">Last few<br/>bestsellers<br/>left</span>
-    <img src="assets/img/promo-hoodie.jpg" alt="" loading="lazy" />
-    <span class="promo-right"><b>Up to<br/>50% off</b><span class="promo-cta">Shop the sale <svg class="icon"><use href="#i-arrow"/></svg></span></span>
+  <a href="#tees" class="promo-band" data-tee="all">
+    <span class="promo-left">18 designs<br/>one label<br/>Celestial</span>
+    <img src="assets/img/tee-sunflower-quote.jpg" alt="" loading="lazy" />
+    <span class="promo-right"><b>Up to<br/>41% off</b><span class="promo-cta">Shop Celestial <svg class="icon"><use href="#i-arrow"/></svg></span></span>
   </a>
 
   <!-- Editorial tiles -->
   <section class="edits" aria-label="Edits">
-    <a href="#trending" class="edit" data-filter="tops">
-      <img src="assets/img/edit-bomber.jpg" alt="" loading="lazy" />
-      <span class="edit-copy"><span class="edit-tag">Style in motion</span><span class="edit-title">The Bomber Edit</span></span>
+    <a href="#tees" class="edit" data-tee="back">
+      <img src="assets/img/tee-athena.jpg" alt="" loading="lazy" />
+      <span class="edit-copy"><span class="edit-tag">Statement backs</span><span class="edit-title">The Back-Print Edit</span></span>
     </a>
-    <a href="#trending" class="edit" data-filter="dresses">
-      <img src="assets/img/edit-dress.jpg" alt="" loading="lazy" />
-      <span class="edit-copy"><span class="edit-tag">Light &amp; easy</span><span class="edit-title">Summer Whites</span></span>
+    <a href="#tees" class="edit" data-tee="black">
+      <img src="assets/img/tee-chamomile.jpg" alt="" loading="lazy" />
+      <span class="edit-copy"><span class="edit-tag">Head to toe</span><span class="edit-title">All Black</span></span>
     </a>
-    <a href="#trending" class="edit" data-filter="bottoms">
-      <img src="assets/img/edit-denim.jpg" alt="" loading="lazy" />
-      <span class="edit-copy"><span class="edit-tag">Head-to-toe blue</span><span class="edit-title">Denim Days</span></span>
+    <a href="#tees" class="edit" data-tee="white">
+      <img src="assets/img/tee-death-game-front.jpg" alt="" loading="lazy" />
+      <span class="edit-copy"><span class="edit-tag">Easy everyday</span><span class="edit-title">Clean Whites</span></span>
     </a>
   </section>
 
-  <!-- Celestial Store: the in-house graphic tee label -->
+
   <section class="section" id="tees">
     <div class="wrap trend-head">
       <span class="eyebrow">From cosmos to your closet</span>
@@ -213,25 +206,6 @@
     <div class="wrap center"><button class="btn btn-outline" id="teeMore" aria-controls="teeGrid">Show all designs</button></div>
   </section>
 
-  <!-- Trending grid -->
-  <section class="section" id="trending">
-    <div class="wrap trend-head">
-      <h2 class="split-title"><span>Trending</span> <b>Now</b></h2>
-      <div class="tabs" role="group" aria-label="Filter products">
-        <button data-tab="all" aria-pressed="true">All</button>
-        <button data-tab="shirts" aria-pressed="false">Shirts</button>
-        <button data-tab="tops" aria-pressed="false">T-Shirts &amp; Tops</button>
-        <button data-tab="bottoms" aria-pressed="false">Jeans &amp; Trousers</button>
-        <button data-tab="dresses" aria-pressed="false">Dresses</button>
-        <button data-tab="sneakers" aria-pressed="false">Sneakers</button>
-        <button data-tab="accessories" aria-pressed="false">Accessories</button>
-      </div>
-    </div>
-    <div class="grid" id="grid"></div>
-    <p class="sr-only" id="gridStatus" aria-live="polite"></p>
-    <div class="wrap center"><a href="#" class="btn btn-outline">View all products</a></div>
-  </section>
-
   <!-- Promise strip -->
   <section class="promise wrap" aria-label="Why pickd">
     <div><svg class="icon"><use href="#i-bolt"/></svg><span><b>60-min delivery</b>Across serviceable pincodes</span></div>
@@ -246,15 +220,15 @@
   <div class="wrap footer-top">
     <div class="footer-brand">
       <img src="assets/logo/pickd-logo-white.svg" alt="pickd" />
-      <p>Quick-commerce fashion. Trending styles from stores near you, delivered in minutes.</p>
+      <p>Home of Celestial — graphic tees from cosmos to your closet, delivered across Bengaluru in 60 minutes.</p>
       <form class="nl" onsubmit="return false">
         <label for="nl">Get first dibs on drops</label>
         <div><input id="nl" type="email" placeholder="Your email address" autocomplete="email" /><button class="btn btn-light" type="submit">Subscribe</button></div>
       </form>
     </div>
-    <div><h3>Shop</h3><ul><li><a href="#">New In</a></li><li><a href="#">Men</a></li><li><a href="#">Women</a></li><li><a href="#">Sneakers</a></li><li><a href="#">Gift Cards</a></li></ul></div>
+    <div><h3>Shop Celestial</h3><ul><li><a href="#tees" data-tee="all">All tees</a></li><li><a href="#tees" data-tee="back">Back Print</a></li><li><a href="#tees" data-tee="front">Front Print</a></li><li><a href="#tees" data-tee="black">Black Tees</a></li><li><a href="#tees" data-tee="white">White Tees</a></li></ul></div>
     <div><h3>Help</h3><ul><li><a href="#">Track Order</a></li><li><a href="#">Returns &amp; Refunds</a></li><li><a href="#">Delivery Areas</a></li><li><a href="#">FAQ</a></li><li><a href="#">Contact Us</a></li></ul></div>
-    <div><h3>Company</h3><ul><li><a href="#">About pickd</a></li><li><a href="#">Careers</a></li><li><a href="#">Sell on pickd</a></li><li><a href="#">Ride with us</a></li></ul></div>
+    <div><h3>Company</h3><ul><li><a href="#">About pickd</a></li><li><a href="#">Careers</a></li><li><a href="#">Ride with us</a></li></ul></div>
     <div>
       <h3>Get the app</h3>
       <a href="#" class="store-btn"><svg class="icon fill"><use href="#i-apple"/></svg><span><small>Download on the</small><b>App Store</b></span></a>
@@ -279,8 +253,8 @@
   <svg class="icon"><use href="#i-check"/></svg><span id="toastMsg">Added to bag</span><a href="bag.html">View bag</a>
 </div>
 
-<script src="js/data.js?v=2ebdb0ae"></script>
-<script src="js/store.js?v=2ebdb0ae"></script>
-<script src="js/main.js?v=2ebdb0ae"></script>
+<script src="js/data.js?v=93cdc994"></script>
+<script src="js/store.js?v=93cdc994"></script>
+<script src="js/main.js?v=93cdc994"></script>
 </body>
 </html>
