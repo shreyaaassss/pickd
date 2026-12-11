@@ -354,3 +354,12 @@ ul { list-style: none; margin: 0; padding: 0; }
 #tees .center { margin-top: clamp(32px, 4vw, 56px); }
 #tees { border-top: 1px solid var(--line); }
 #teeMore[hidden] { display: none; }
+
+/* Hero: blend the photo's edge into the copy panel (panel colour is sampled from each photo) */
+.slide-media::before {
+  content: ""; position: absolute; z-index: 1; inset: 0 auto 0 0; width: 16%; pointer-events: none;
+  background: linear-gradient(90deg, var(--panel), transparent);
+}
+@media (max-width: 900px) {
+  .slide-media::before { display: none; } /* photo bottom is floor/legs, so a fade there looks wrong */
+}

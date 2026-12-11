@@ -68,6 +68,8 @@ $$("#tees .tabs button").forEach((b) => b.addEventListener("click", () => {
   renderTees();
 }));
 teeMore.addEventListener("click", () => { teeExpanded = !teeExpanded; renderTees(); });
+// Hero buttons can open the tee drop pre-filtered
+$$("[data-tee]").forEach((a) => a.addEventListener("click", () => $(`#tees .tabs button[data-tab="${a.dataset.tee}"]`).click()));
 
 function card(p, i) {
   const off = Math.round((1 - p.price / p.mrp) * 100);
