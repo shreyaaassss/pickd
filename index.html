@@ -9,8 +9,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=365dd7e7" />
-  <link rel="stylesheet" href="css/theme-sahil.css?v=365dd7e7" />
+  <link rel="stylesheet" href="css/styles.css?v=2ebdb0ae" />
+  <link rel="stylesheet" href="css/shop.css?v=2ebdb0ae" />
+  <link rel="stylesheet" href="css/theme-sahil.css?v=2ebdb0ae" />
   <script>try{if(localStorage.getItem("pickd-theme")==="sahil")document.documentElement.classList.add("theme-sahil")}catch(e){}</script>
 </head>
 <body>
@@ -65,11 +66,11 @@
         <span><b>Delivery in 42 min</b><small>HSR Layout, Bengaluru <svg class="icon"><use href="#i-chev-down"/></svg></small></span>
       </button>
     </div>
-    <a href="#" class="logo" aria-label="pickd home"><img src="assets/logo/pickd-logo-black.svg" alt="pickd" /></a>
+    <a href="index.html" class="logo" aria-label="pickd home"><img src="assets/logo/pickd-logo-black.svg" alt="pickd" /></a>
     <nav class="header-right" aria-label="Account">
       <button class="icon-btn" id="searchBtn" aria-label="Search" aria-expanded="false" aria-controls="searchPanel"><svg class="icon"><use href="#i-search"/></svg></button>
-      <a href="#" class="icon-btn hide-sm" aria-label="Wishlist"><svg class="icon"><use href="#i-heart"/></svg><span class="count" id="wishCount">0</span></a>
-      <a href="#" class="icon-btn" aria-label="Bag"><svg class="icon"><use href="#i-bag"/></svg><span class="count" id="bagCount">0</span></a>
+      <a href="bag.html#wishlist" class="icon-btn hide-sm" aria-label="Wishlist"><svg class="icon"><use href="#i-heart"/></svg><span class="count" id="wishCount" hidden>0</span></a>
+      <a href="bag.html" class="icon-btn" aria-label="Bag" data-bag-link><svg class="icon"><use href="#i-bag"/></svg><span class="count" id="bagCount" hidden>0</span></a>
       <a href="#" class="icon-btn hide-sm" aria-label="Account"><svg class="icon"><use href="#i-user"/></svg></a>
     </nav>
   </div>
@@ -82,7 +83,7 @@
   </div>
   <nav class="nav" aria-label="Categories">
     <a href="#" class="active" aria-current="page">New In</a>
-    <a href="#tees">Graphic Tees</a>
+    <a href="#tees">Celestial Store</a>
     <a href="#">Men</a>
     <a href="#">Women</a>
     <a href="#trending" data-filter="shirts">Shirts</a>
@@ -101,7 +102,7 @@
     <button class="icon-btn" id="drawerClose" aria-label="Close menu"><svg class="icon"><use href="#i-close"/></svg></button>
   </div>
   <nav aria-label="Menu">
-    <a href="#">New In</a><a href="#tees">Graphic Tees</a><a href="#">Men</a><a href="#">Women</a>
+    <a href="#">New In</a><a href="#tees">Celestial Store</a><a href="#">Men</a><a href="#">Women</a>
     <a href="#trending" data-filter="shirts">Shirts</a><a href="#trending" data-filter="tops">T-Shirts &amp; Tops</a>
     <a href="#trending" data-filter="bottoms">Jeans &amp; Trousers</a><a href="#trending" data-filter="dresses">Dresses</a>
     <a href="#trending" data-filter="sneakers">Sneakers</a><a href="#trending" data-filter="accessories">Accessories</a>
@@ -118,9 +119,9 @@
       <div class="hero-track" id="heroTrack">
         <div class="slide" role="group" aria-roledescription="slide" aria-label="1 of 3" style="--panel:#C6C3C4">
           <div class="slide-copy">
-            <span class="kicker"><svg class="icon"><use href="#i-bolt"/></svg>pickd Originals · in 60 min</span>
+            <span class="kicker"><svg class="icon"><use href="#i-bolt"/></svg>Celestial Store · in 60 min</span>
             <h1 class="display">Built on <b>Fortitude</b></h1>
-            <p>Acid-washed oversized tee with a tribal flame print. Our graphic tee drop is here.</p>
+            <p>Acid-washed oversized tee with a tribal flame print, from the Celestial Store.</p>
             <a href="#tees" class="btn">Shop the drop <svg class="icon"><use href="#i-arrow"/></svg></a>
           </div>
           <div class="slide-media"><img src="assets/img/hero-fortitude.jpg" alt="Man in the acid-wash Fortitude tee with white tribal flame print" style="object-position:50% 22%" /></div>
@@ -194,11 +195,11 @@
     </a>
   </section>
 
-  <!-- pickd Originals: graphic tee drop -->
+  <!-- Celestial Store: the in-house graphic tee label -->
   <section class="section" id="tees">
     <div class="wrap trend-head">
-      <span class="eyebrow">pickd Originals</span>
-      <h2 class="split-title"><span>The Graphic</span> <b>Tee Drop</b></h2>
+      <span class="eyebrow">From cosmos to your closet</span>
+      <h2 class="split-title"><span>Celestial</span> <b>Store</b></h2>
       <div class="tabs" role="group" aria-label="Filter tees">
         <button data-tab="all" aria-pressed="true">All</button>
         <button data-tab="back" aria-pressed="false">Back Print</button>
@@ -275,9 +276,11 @@
 <button class="sahil-toggle" id="sahilBtn" aria-pressed="false">Sahil</button>
 
 <div class="toast" id="toast" role="status" aria-live="polite">
-  <svg class="icon"><use href="#i-check"/></svg><span id="toastMsg">Added to bag</span><a href="#">View bag</a>
+  <svg class="icon"><use href="#i-check"/></svg><span id="toastMsg">Added to bag</span><a href="bag.html">View bag</a>
 </div>
 
-<script src="js/main.js?v=365dd7e7"></script>
+<script src="js/data.js?v=2ebdb0ae"></script>
+<script src="js/store.js?v=2ebdb0ae"></script>
+<script src="js/main.js?v=2ebdb0ae"></script>
 </body>
 </html>
