@@ -1,17 +1,22 @@
 /* =========================================================
    pickd — checkout (demo)
-   Login (mobile + OTP) → Address → Payment → Order placed
-   No SMS is sent, no payment is taken: everything stays in this browser.
+   Sign in (Clerk) → Address → Payment → Order placed
+   No payment is taken: orders and addresses stay in this browser.
    ========================================================= */
 (function checkout() {
   const root = $("#coRoot");
   const STEPS = ["login", "address", "payment"];
-  let step, otpPhase = false, phoneDraft = "", resendTimer, showForm = false, payment = LS.get("pickd-pay", "upi"), upiApp = "GPay";
+  let step, clerk = null, authState = "loading", showForm = false, payment = LS.get("pickd-pay", "upi"), upiApp = "GPay";
+  LS.del("pickd-user"); // the old demo OTP login
 
-  const user = () => LS.get("pickd-user", null);
-  // Only addresses inside the delivery area can be used (older saved ones outside it are dropped)
-  const addresses = () => LS.get("pickd-addresses", []).filter((a) => serviceArea(a.pin));
-  const selAddr = () => addresses()[LS.get("pickd-addr-sel", 0)] || null;
+  // The signed-in Clerk user, or null
+  const user = () => (clerk && clerk.isSignedIn && clerk.user) || null;
+  const who = (u) => (u.primaryEmailAddress && u.primaryEmailAddress.emailAddress) || u.username || (u.primaryPhoneNumber && u.primaryPhoneNumber.phoneNumber) || "your account";
+  const userPhone = (u) => { const p = u && u.primaryPhoneNumber ? u.primaryPhoneNumber.phoneNumber.replace(/\D/g, "") : ""; return p.length >= 10 ? p.slice(-10) : ""; };
+  // Saved addresses belong to the signed-in account; only ones inside the delivery area can be used
+  const addrKey = () => `pickd-addresses:${user() ? user().id : "guest"}`, selKey = () => `pickd-addr-sel:${user() ? user().id : "guest"}`;
+  const addresses = () => LS.get(addrKey(), []).filter((a) => serviceArea(a.pin));
+  const selAddr = () => addresses()[LS.get(selKey(), 0)] || null;
   const fmtPhone = (p) => `+91 ${p.slice(0, 5)} ${p.slice(5)}`;
   const addrLine = (a) => `${a.line1}, ${a.line2}${a.landmark ? ", near " + a.landmark : ""}, ${a.city} ${a.pin}`;
 
@@ -54,50 +59,39 @@
   function doneRows() {
     const u = user(), a = selAddr();
     let h = "";
-    if (STEPS.indexOf(step) > 0 && u) h += `<div class="done-row"><span><svg class="icon"><use href="#i-check"/></svg>Logged in as ${fmtPhone(u.phone)}</span><button data-act="logout">Change</button></div>`;
+    if (STEPS.indexOf(step) > 0 && u) h += `<div class="done-row"><span><svg class="icon"><use href="#i-check"/></svg>Signed in as ${esc(who(u))}</span><button data-act="logout">Switch account</button></div>`;
     if (step === "payment" && a) h += `<div class="done-row"><span><svg class="icon"><use href="#i-check"/></svg>Deliver to ${esc(a.name)}, ${esc(a.pin)}</span><button data-act="to-address">Change</button></div>`;
     return h;
   }
 
   /* ---------- Steps ---------- */
   function loginStep() {
-    if (!otpPhase) return `
+    if (authState === "loading") return `
+      <section class="co-step" aria-labelledby="stepTitle" aria-busy="true">
+        <h1 id="stepTitle" tabindex="-1">Sign in to check out</h1>
+        <p class="lead">Loading sign-in…</p>
+      </section>`;
+    if (authState === "off") return `
       <section class="co-step" aria-labelledby="stepTitle">
-        <h1 id="stepTitle" tabindex="-1">Enter mobile number</h1>
-        <p class="lead">We'll send a one-time code to log you in. Your bag is saved.</p>
-        <form id="phoneForm" novalidate class="co-step">
-          <div class="field">
-            <label for="phone">Mobile number</label>
-            <div class="phone"><span aria-hidden="true">+91</span><input id="phone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="10" placeholder="98765 43210" aria-describedby="phoneErr" value="${esc(phoneDraft)}" /></div>
-            <p class="field-error" id="phoneErr" role="alert"></p>
-          </div>
-          <button class="btn" type="submit">Send OTP</button>
-          <p class="hint tax-note">By continuing, you agree to pickd's Terms &amp; Conditions and Privacy Policy.</p>
-        </form>
+        <h1 id="stepTitle" tabindex="-1">Sign in to check out</h1>
+        <p class="lead">Sign-in couldn't load. Check your connection and try again. Your bag is saved.</p>
+        <button class="btn" type="button" data-act="reload">Try again</button>
       </section>`;
     return `
       <section class="co-step" aria-labelledby="stepTitle">
-        <h1 id="stepTitle" tabindex="-1">Verify your number</h1>
-        <p class="lead">Enter the 4-digit code sent to <b>${fmtPhone(phoneDraft)}</b> <button class="text-link" data-act="change-phone">Change</button></p>
-        <p class="demo-note">Demo checkout: no SMS is sent. Enter any 4 digits.</p>
-        <form id="otpForm" novalidate class="co-step">
-          <fieldset class="field" style="border:0;margin:0;padding:0">
-            <legend>One-time code</legend>
-            <div class="otp">${[0, 1, 2, 3].map((i) => `<input inputmode="numeric" maxlength="1" ${i === 0 ? 'autocomplete="one-time-code"' : 'autocomplete="off"'} aria-label="Digit ${i + 1}" />`).join("")}</div>
-            <p class="field-error" id="otpErr" role="alert"></p>
-          </fieldset>
-          <button class="btn" type="submit">Verify &amp; continue</button>
-          <button type="button" class="text-link" id="resend" disabled>Resend code in 30s</button>
-        </form>
+        <h1 id="stepTitle" tabindex="-1">Sign in to check out</h1>
+        <p class="lead">Sign in or create a pickd account to place your order. Your bag is saved.</p>
+        <button class="btn" type="button" data-act="signin">Sign in or create account</button>
+        <p class="hint tax-note">By continuing, you agree to pickd's Terms &amp; Conditions and Privacy Policy.</p>
       </section>`;
   }
 
   function addressForm() {
-    const u = user();
+    const u = user(), name = u ? [u.firstName, u.lastName].filter(Boolean).join(" ") : "";
     return `
       <form id="addrForm" novalidate class="co-step">
-        <div class="field"><label for="aName">Full name</label><input id="aName" autocomplete="name" required /></div>
-        <div class="field"><label for="aPhone">Mobile number</label><input id="aPhone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="10" value="${u ? u.phone : ""}" required /></div>
+        <div class="field"><label for="aName">Full name</label><input id="aName" autocomplete="name" value="${esc(name)}" required /></div>
+        <div class="field"><label for="aPhone">Mobile number</label><input id="aPhone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="10" value="${userPhone(u)}" required /></div>
         <div class="field"><label for="aLine1">Flat, house no., building</label><input id="aLine1" autocomplete="address-line1" required /></div>
         <div class="field"><label for="aLine2">Area, street, sector</label><input id="aLine2" autocomplete="address-line2" required /></div>
         <div class="field"><label for="aLand">Landmark <span class="hint">(optional)</span></label><input id="aLand" /></div>
@@ -116,7 +110,7 @@
   }
 
   function addressStep() {
-    const list = addresses(), sel = LS.get("pickd-addr-sel", 0);
+    const list = addresses(), sel = LS.get(selKey(), 0);
     const formOpen = showForm || !list.length;
     return `
       ${doneRows()}
@@ -161,36 +155,16 @@
     }
     const body = step === "login" ? loginStep() : step === "address" ? addressStep() : paymentStep();
     root.innerHTML = `<div class="co-step">${body}</div>${summary()}`;
-    if (step === "login" && otpPhase) startResend();
   }
 
-  function startResend() {
-    let n = 30; const b = $("#resend");
-    clearInterval(resendTimer);
-    resendTimer = setInterval(() => {
-      if (!document.body.contains(b)) return clearInterval(resendTimer);
-      n -= 1;
-      if (n <= 0) { clearInterval(resendTimer); b.disabled = false; b.textContent = "Resend code"; }
-      else b.textContent = `Resend code in ${n}s`;
-    }, 1000);
+  function openSignIn() {
+    if (!clerk) return;
+    clerk.openSignIn({ appearance: pickdAuth.appearance(), fallbackRedirectUrl: pickdAuth.here(), signUpFallbackRedirectUrl: pickdAuth.here() });
   }
 
   /* ---------- Events ---------- */
   root.addEventListener("submit", (e) => {
     e.preventDefault();
-    if (e.target.id === "phoneForm") {
-      const v = $("#phone").value.replace(/\D/g, "");
-      if (!/^[6-9]\d{9}$/.test(v)) { $("#phoneErr").textContent = "Enter a valid 10-digit mobile number"; $("#phone").setAttribute("aria-invalid", "true"); $("#phone").focus(); return; }
-      phoneDraft = v; otpPhase = true; render(); $("#stepTitle").focus(); showToast(`Code sent to ${fmtPhone(v)} (demo)`);
-    }
-    if (e.target.id === "otpForm") {
-      const code = $$(".otp input", root).map((i) => i.value).join("");
-      if (!/^\d{4}$/.test(code)) { $("#otpErr").textContent = "Enter all 4 digits"; ($$(".otp input", root).find((i) => !i.value) || $(".otp input", root)).focus(); return; }
-      LS.set("pickd-user", { phone: phoneDraft });
-      clearInterval(resendTimer); otpPhase = false;
-      showToast("Logged in");
-      setStep("address");
-    }
     if (e.target.id === "addrForm") saveAddress();
   });
 
@@ -215,7 +189,7 @@
       name: f.name.value.trim(), phone: f.phone.value.replace(/\D/g, ""), line1: f.line1.value.trim(), line2: f.line2.value.trim(),
       landmark: $("#aLand").value.trim(), pin: f.pin.value, city: "Pune", type: $("input[name=aType]:checked", root).value,
     });
-    LS.set("pickd-addresses", list); LS.set("pickd-addr-sel", list.length - 1);
+    LS.set(addrKey(), list); LS.set(selKey(), list.length - 1);
     LS.set("pickd-pin", f.pin.value); updateLocation();
     showForm = false; showToast("Address saved");
     setStep("payment");
@@ -224,8 +198,9 @@
   root.addEventListener("click", (e) => {
     const b = e.target.closest("[data-act]"); if (!b) return;
     switch (b.dataset.act) {
-      case "change-phone": otpPhase = false; clearInterval(resendTimer); render(); $("#phone").focus(); break;
-      case "logout": LS.del("pickd-user"); phoneDraft = ""; otpPhase = false; setStep("login"); break;
+      case "signin": openSignIn(); break;
+      case "reload": location.reload(); break;
+      case "logout": if (clerk) clerk.signOut({ redirectUrl: pickdAuth.here() }); break;
       case "new-address": showForm = true; render(); $("#aName").focus(); break;
       case "cancel-form": showForm = false; render(); $("#stepTitle").focus(); break;
       case "to-address": setStep("address"); break;
@@ -234,38 +209,16 @@
     }
   });
   root.addEventListener("change", (e) => {
-    if (e.target.name === "addr") LS.set("pickd-addr-sel", +e.target.value);
+    if (e.target.name === "addr") LS.set(selKey(), +e.target.value);
     if (e.target.name === "pay") { payment = e.target.value; LS.set("pickd-pay", payment); render(); $(`input[name=pay][value=${payment}]`, root).focus(); }
     if (e.target.name === "upiApp") upiApp = e.target.value;
   });
-  // OTP boxes: auto-advance, backspace back, paste all four
   root.addEventListener("input", (e) => {
     if (e.target.id === "aPin") {
       const v = e.target.value.replace(/\D/g, ""), ar = serviceArea(v), h = $("#aPinHint");
       h.textContent = v.length < 6 ? `We deliver within ${HUB.radiusKm} km of ${HUB.name}, Pune` : ar ? `${ar.name}, Pune · delivery in about ${etaFor(20, ar)} min` : `Outside our delivery area`;
       return;
     }
-    if (!e.target.closest(".otp")) return;
-    const boxes = $$(".otp input", root), i = boxes.indexOf(e.target);
-    const digits = e.target.value.replace(/\D/g, "");
-    if (digits.length > 1) { digits.slice(0, 4).split("").forEach((d, j) => { if (boxes[j]) boxes[j].value = d; }); boxes[Math.min(3, digits.length - 1)].focus(); return; }
-    e.target.value = digits;
-    if (digits && boxes[i + 1]) boxes[i + 1].focus();
-    $("#otpErr").textContent = "";
-  });
-  root.addEventListener("keydown", (e) => {
-    if (!e.target.closest(".otp") || e.key !== "Backspace" || e.target.value) return;
-    const boxes = $$(".otp input", root), i = boxes.indexOf(e.target);
-    if (boxes[i - 1]) { boxes[i - 1].focus(); boxes[i - 1].value = ""; e.preventDefault(); }
-  });
-  root.addEventListener("paste", (e) => {
-    if (!e.target.closest(".otp")) return;
-    const d = (e.clipboardData.getData("text") || "").replace(/\D/g, "").slice(0, 4);
-    if (!d) return;
-    e.preventDefault();
-    const boxes = $$(".otp input", root);
-    d.split("").forEach((c, j) => { boxes[j].value = c; });
-    boxes[Math.min(3, d.length - 1)].focus();
   });
 
   /* ---------- Place order ---------- */
@@ -273,7 +226,7 @@
     const t = totals(payment), a = selAddr();
     const order = {
       id: "PKD" + Date.now().toString().slice(-8), placedAt: Date.now(), eta: t.eta,
-      items: t.items.map((i) => ({ id: i.id, size: i.size, qty: i.qty })), t, address: a,
+      items: t.items.map((i) => ({ id: i.id, size: i.size, qty: i.qty })), t, address: a, user: user() ? { id: user().id, email: who(user()) } : null,
       payment: payment === "upi" ? `UPI (${upiApp})` : payment === "card" ? "Card" : "Cash on delivery",
     };
     LS.set("pickd-last-order", order);
@@ -318,6 +271,20 @@
   // The toast's "View bag" link makes no sense mid-checkout
   if ($("#toast a")) $("#toast a").hidden = true;
 
-  // Start: logged-in shoppers skip straight to the address step
-  setStep(user() ? "address" : "login", false);
+  // Start: show the sign-in step while Clerk loads, then follow the shopper's sign-in state
+  setStep("login", false);
+  pickdAuth.ready.then((c) => {
+    clerk = c;
+    authState = c ? "ready" : "off";
+    if (!c) return render();
+    const sync = () => {
+      if (step === "placed") return;
+      if (user() && step === "login") { showToast("Signed in"); setStep("address"); }
+      else if (!user() && step !== "login") setStep("login");
+      else if (step === "login") render();
+    };
+    clerk.addListener(sync);
+    if (user()) setStep("address", false);
+    else { render(); if (Bag.items().length) openSignIn(); }
+  });
 })();

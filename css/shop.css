@@ -192,11 +192,6 @@ dialog.modal::backdrop { background: rgba(0,0,0,.45); }
 .field input[aria-invalid="true"] { border-color: var(--c-err); }
 .field .hint { font-size: 13px; color: var(--c-muted); }
 .field input[readonly] { background: var(--c-panel); color: var(--c-muted); }
-.phone { display: flex; border: 1px solid var(--c-line); }
-.phone span { display: grid; place-items: center; padding: 0 14px; border-right: 1px solid var(--c-line); font-weight: 600; }
-.phone input { flex: 1; min-width: 0; border: 0; }
-.otp { display: flex; gap: 10px; }
-.otp input { width: 56px; height: 56px; padding: 0; text-align: center; font-size: 22px; font-weight: 700; }
 .demo-note { padding: 10px 14px; border-left: 3px solid var(--c-strong); background: var(--c-panel); font-size: 14px; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; border: 0; }
@@ -246,7 +241,6 @@ dialog.modal::backdrop { background: rgba(0,0,0,.45); }
   .line img { width: 96px; }
   .grid2 { grid-template-columns: 1fr; }
   .co-header .secure b { display: none; }
-  .otp input { width: 48px; height: 52px; }
   .buy-sticky { position: sticky; bottom: 0; z-index: 5; margin-inline: calc(var(--gutter) * -1); padding: 10px var(--gutter); background: var(--c-bg); border-top: 1px solid var(--c-line); }
 }
 @media (prefers-reduced-motion: reduce) { .sheet { animation: none; } }
