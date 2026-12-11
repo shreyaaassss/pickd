@@ -9,7 +9,8 @@
   let step, otpPhase = false, phoneDraft = "", resendTimer, showForm = false, payment = LS.get("pickd-pay", "upi"), upiApp = "GPay";
 
   const user = () => LS.get("pickd-user", null);
-  const addresses = () => LS.get("pickd-addresses", []);
+  // Only addresses inside the delivery area can be used (older saved ones outside it are dropped)
+  const addresses = () => LS.get("pickd-addresses", []).filter((a) => serviceArea(a.pin));
   const selAddr = () => addresses()[LS.get("pickd-addr-sel", 0)] || null;
   const fmtPhone = (p) => `+91 ${p.slice(0, 5)} ${p.slice(5)}`;
   const addrLine = (a) => `${a.line1}, ${a.line2}${a.landmark ? ", near " + a.landmark : ""}, ${a.city} ${a.pin}`;
@@ -101,8 +102,8 @@
         <div class="field"><label for="aLine2">Area, street, sector</label><input id="aLine2" autocomplete="address-line2" required /></div>
         <div class="field"><label for="aLand">Landmark <span class="hint">(optional)</span></label><input id="aLand" /></div>
         <div class="grid2">
-          <div class="field"><label for="aPin">Pincode</label><input id="aPin" inputmode="numeric" autocomplete="postal-code" maxlength="6" required aria-describedby="aPinHint" /><p class="hint" id="aPinHint">pickd delivers across Bengaluru (560xxx)</p></div>
-          <div class="field"><label for="aCity">City</label><input id="aCity" value="Bengaluru" readonly /></div>
+          <div class="field"><label for="aPin">Pincode</label><input id="aPin" inputmode="numeric" autocomplete="postal-code" maxlength="6" required aria-describedby="aPinHint" /><p class="hint" id="aPinHint" aria-live="polite">We deliver within ${HUB.radiusKm} km of ${HUB.name}, Pune</p></div>
+          <div class="field"><label for="aCity">City</label><input id="aCity" value="Pune" readonly /></div>
         </div>
         <fieldset class="field" style="border:0;margin:0;padding:0">
           <legend>Save as</legend>
@@ -202,7 +203,7 @@
     if (!f.line1.value.trim()) bad.push([f.line1, "Enter the flat or house number"]);
     if (!f.line2.value.trim()) bad.push([f.line2, "Enter the area or street"]);
     if (!/^\d{6}$/.test(f.pin.value)) bad.push([f.pin, "Enter a 6-digit pincode"]);
-    else if (!f.pin.value.startsWith("560")) bad.push([f.pin, "We only deliver in Bengaluru right now (pincodes starting 560)"]);
+    else if (!serviceArea(f.pin.value)) bad.push([f.pin, NOT_SERVED(f.pin.value).replace(/\.$/, "")]);
     if (bad.length) {
       bad.forEach(([i]) => i.setAttribute("aria-invalid", "true"));
       $("#addrErr").textContent = bad.map((b) => b[1]).join(". ") + ".";
@@ -212,9 +213,10 @@
     const list = addresses();
     list.push({
       name: f.name.value.trim(), phone: f.phone.value.replace(/\D/g, ""), line1: f.line1.value.trim(), line2: f.line2.value.trim(),
-      landmark: $("#aLand").value.trim(), pin: f.pin.value, city: "Bengaluru", type: $("input[name=aType]:checked", root).value,
+      landmark: $("#aLand").value.trim(), pin: f.pin.value, city: "Pune", type: $("input[name=aType]:checked", root).value,
     });
     LS.set("pickd-addresses", list); LS.set("pickd-addr-sel", list.length - 1);
+    LS.set("pickd-pin", f.pin.value); updateLocation();
     showForm = false; showToast("Address saved");
     setStep("payment");
   }
@@ -227,7 +229,7 @@
       case "new-address": showForm = true; render(); $("#aName").focus(); break;
       case "cancel-form": showForm = false; render(); $("#stepTitle").focus(); break;
       case "to-address": setStep("address"); break;
-      case "to-payment": setStep("payment"); break;
+      case "to-payment": if (selAddr()) { LS.set("pickd-pin", selAddr().pin); updateLocation(); } setStep("payment"); break;
       case "place": placeOrder(); break;
     }
   });
@@ -238,6 +240,11 @@
   });
   // OTP boxes: auto-advance, backspace back, paste all four
   root.addEventListener("input", (e) => {
+    if (e.target.id === "aPin") {
+      const v = e.target.value.replace(/\D/g, ""), ar = serviceArea(v), h = $("#aPinHint");
+      h.textContent = v.length < 6 ? `We deliver within ${HUB.radiusKm} km of ${HUB.name}, Pune` : ar ? `${ar.name}, Pune · delivery in about ${etaFor(20, ar)} min` : `Outside our delivery area`;
+      return;
+    }
     if (!e.target.closest(".otp")) return;
     const boxes = $$(".otp input", root), i = boxes.indexOf(e.target);
     const digits = e.target.value.replace(/\D/g, "");

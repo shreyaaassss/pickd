@@ -17,7 +17,7 @@
 
 /* Text: everything white */
 .theme-sahil .slide-copy p, .theme-sahil .eta-pill small, .theme-sahil .promise span,
-.theme-sahil .footer-brand p, .theme-sahil .footer ul a, .theme-sahil .footer-bottom,
+.theme-sahil .footer-brand p, .theme-sahil .footer ul a, .theme-sahil .footer .foot-link, .theme-sahil .footer-bottom,
 .theme-sahil .store-btn small, .theme-sahil .eyebrow, .theme-sahil .price-row b,
 .theme-sahil .promise b, .theme-sahil .sale { color: var(--s-text) !important; }
 .theme-sahil .price-row s { color: var(--s-soft); }

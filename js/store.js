@@ -67,7 +67,7 @@ function totals(payment) {
   const delivery = !items.length || subtotal - coupon >= FREE_DELIVERY_MIN ? 0 : DELIVERY_FEE;
   const cod = payment === "cod" ? COD_FEE : 0;
   const total = subtotal - coupon + delivery + cod;
-  const eta = items.length ? Math.max(...items.map((i) => i.p.eta)) : 0;
+  const eta = items.length ? Math.max(...items.map((i) => arrives(i.p))) : 0;
   return { items, mrp, subtotal, discount: mrp - subtotal, code: cpn && cpn.ok ? cpn.code : "", coupon, delivery, cod, total, saved: mrp - subtotal + coupon, eta };
 }
 
@@ -127,7 +127,7 @@ function card(p, i = 0) {
       <a href="${url}" tabindex="-1" aria-hidden="true"><img src="assets/img/${p.img}.jpg" alt="" loading="lazy" />${p.views ? `<img class="alt-view" src="assets/img/${p.views[1].img}.jpg" alt="" loading="lazy" />` : ""}</a>
       ${p.views ? `<button class="flip" data-flip aria-pressed="false" aria-label="Show ${p.views[1].side} of ${esc(p.name)}">${p.views[1].side === "back" ? "Back" : "Front"}</button>` : ""}
       <button class="icon-btn wish" aria-label="Save ${esc(p.name)} to wishlist" aria-pressed="${Wish.has(p.id)}" data-id="${p.id}"><svg class="icon"><use href="#i-heart"/></svg></button>
-      <span class="eta-chip"><svg class="icon"><use href="#i-bolt"/></svg>${p.eta} min</span>
+      <span class="eta-chip"><svg class="icon"><use href="#i-bolt"/></svg>${arrives(p)} min</span>
       <button class="add" aria-label="Add ${esc(p.name)} to bag" data-id="${p.id}"><svg class="icon"><use href="#i-plus"/></svg></button>
     </div>
     <div class="product-body">
@@ -206,7 +206,7 @@ function openSheet(id, size, opener) {
         <p class="sheet-name">${esc(p.name)}</p>
         <div class="price-row"><b>${inr(p.price)}</b><s>${inr(p.mrp)}</s><span class="off">${offPct(p)}% off</span></div>
         ${added ? `<p class="sheet-meta">Size: ${esc(size)} · Qty: 1</p>` : ""}
-        <p class="sheet-meta"><svg class="icon"><use href="#i-bolt"/></svg>Arrives in ${p.eta} min</p>
+        <p class="sheet-meta"><svg class="icon"><use href="#i-bolt"/></svg>Arrives in ${arrives(p)} min</p>
       </div>
     </div>
     ${added ? `
@@ -256,5 +256,53 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeShe
   btn.addEventListener("click", () => { apply(!root.classList.contains("theme-sahil")); showToast(root.classList.contains("theme-sahil") ? "Sahil palette on" : "Original palette on"); });
   apply(root.classList.contains("theme-sahil"));
 })();
+
+/* ---------- Delivery location (header pill) ---------- */
+function updateLocation() {
+  const a = currentArea(), mins = etaFor(20, a);
+  $$(".eta-pill").forEach((btn) => {
+    $("b", btn).textContent = `Delivery in ${mins} min`;
+    $("small", btn).firstChild.textContent = `${a.name}, ${a.pin} `;
+    btn.setAttribute("aria-label", `Delivery in ${mins} minutes to ${a.name}, ${a.pin}. Change pincode`);
+  });
+}
+function openLocation(opener) {
+  let dlg = $("#locModal");
+  if (!dlg) {
+    dlg = document.createElement("dialog");
+    dlg.id = "locModal"; dlg.className = "modal"; dlg.setAttribute("aria-labelledby", "locTitle");
+    dlg.innerHTML = `
+      <div class="modal-head"><h2 id="locTitle">Delivery pincode</h2>
+        <button class="icon-btn" data-close-modal aria-label="Close"><svg class="icon"><use href="#i-close"/></svg></button></div>
+      <div class="modal-body">
+        <form class="pin-form" id="locForm" novalidate>
+          <label for="locPin" class="sr-only">Pincode</label>
+          <input id="locPin" inputmode="numeric" autocomplete="postal-code" maxlength="6" placeholder="Enter pincode" />
+          <button type="submit">Apply</button>
+        </form>
+        <p class="pin-result" id="locResult" role="status"></p>
+        <p>pickd delivers within ${HUB.radiusKm} km of ${HUB.name}, Pune (${HUB.pin}): ${Object.keys(SERVICE_AREAS).length} pincodes across Pune and Pimpri-Chinchwad.</p>
+      </div>`;
+    document.body.appendChild(dlg);
+    dlg.addEventListener("click", (e) => { if (e.target === dlg || e.target.closest("[data-close-modal]")) dlg.close(); });
+    dlg.addEventListener("close", () => dlg.opener && dlg.opener.focus());
+    $("#locForm", dlg).addEventListener("submit", (e) => {
+      e.preventDefault();
+      const v = $("#locPin", dlg).value.trim(), out = $("#locResult", dlg), a = serviceArea(v);
+      if (!/^\d{6}$/.test(v)) { out.className = "pin-result bad"; out.textContent = "Enter a valid 6-digit pincode"; return; }
+      if (!a) { out.className = "pin-result bad"; out.textContent = NOT_SERVED(v); return; }
+      LS.set("pickd-pin", v); updateLocation();
+      out.className = "pin-result ok"; out.textContent = `Delivering to ${a.name}, ${v} in about ${etaFor(20, a)} minutes.`;
+      document.dispatchEvent(new CustomEvent("pickd:pin", { detail: a }));
+    });
+  }
+  dlg.opener = opener;
+  $("#locPin", dlg).value = LS.get("pickd-pin") || "";
+  $("#locResult", dlg).textContent = "";
+  dlg.showModal();
+  $("#locPin", dlg).focus();
+}
+$$(".eta-pill, [data-loc]").forEach((b) => b.addEventListener("click", () => openLocation(b)));
+updateLocation();
 
 updateCounts();

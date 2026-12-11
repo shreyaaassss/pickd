@@ -66,3 +66,43 @@ const COUPONS = {
   FIRST100: { title: "FIRST100", desc: "₹100 off your first order above ₹999", min: 999, amount: () => 100 },
 };
 const FREE_DELIVERY_MIN = 499, DELIVERY_FEE = 49, COD_FEE = 29, MAX_QTY = 5;
+
+/* ---------- Delivery area: Pune, 30 km around 411002 ----------
+   A pincode is served when the centre of its area lies within 30 km (straight line) of the
+   centre of 411002 (Pune City), measured on India Post's official pincode boundaries.
+   pin: [area name, km from 411002]. Add or remove a line here to change where pickd delivers. */
+const HUB = { pin: "411002", name: "Pune City", radiusKm: 30 };
+const SERVICE_AREAS = {
+  "411002": ["Pune City", 0.0], "411042": ["Swargate", 0.1], "411011": ["Kasba Peth", 1.6],
+  "411030": ["Sadashiv Peth", 2.0], "411004": ["Deccan Gymkhana", 2.6], "411009": ["Parvati", 2.8],
+  "411001": ["Pune Camp", 3.2], "411005": ["Shivajinagar", 3.7], "411037": ["Market Yard", 3.8],
+  "411040": ["Wanowrie", 4.1], "411043": ["Dhankawadi", 4.4], "411016": ["Model Colony", 4.9],
+  "411052": ["Karve Nagar", 4.9], "411022": ["SRPF Ramtekdi", 5.0], "411020": ["Range Hills", 5.4],
+  "411051": ["Anand Nagar", 5.5], "411007": ["Ganeshkhind", 5.7], "411006": ["Yerwada", 6.0],
+  "411003": ["Khadki", 6.4], "411038": ["Kothrud", 6.4], "411013": ["Hadapsar Industrial Estate", 6.8],
+  "411008": ["Pashan (NCL)", 6.9], "411048": ["Kondhwa (NIBM)", 7.4], "411058": ["Warje", 7.4],
+  "411068": ["Nanded City", 7.6], "411028": ["Hadapsar", 8.2], "411041": ["Vadgaon Budruk", 8.2],
+  "411046": ["Katraj", 8.3], "411067": ["Aundh", 8.6], "411036": ["Mundhwa", 8.7],
+  "411060": ["Mohammadwadi", 9.4], "411012": ["Dapodi", 10.1], "411032": ["Vishrantwadi (IAF Station)", 10.3],
+  "411014": ["Viman Nagar", 10.6], "411015": ["Dighi", 10.9], "411031": ["Bopodi (CME)", 11.0],
+  "411021": ["Bavdhan", 11.1], "411024": ["Khadakwasla", 11.1], "411061": ["Pimple Gurav", 11.1],
+  "411069": ["Baner DSO", 11.1], "411034": ["Kasarwadi", 11.3], "411027": ["Aundh Camp", 11.4],
+  "412307": ["Manjari", 12.8], "411017": ["Pimpri Colony", 13.3], "411039": ["Bhosari Gaon", 13.5],
+  "411045": ["Baner", 13.5], "412308": ["Phursungi", 13.6], "411023": ["NDA Khadakwasla", 13.9],
+  "411047": ["Lohegaon", 14.4], "411026": ["Bhosari MIDC", 14.9], "411018": ["Pimpri", 16.8],
+  "411057": ["Hinjawadi", 16.8], "411070": ["Moshi", 17.6], "412105": ["Alandi", 17.8],
+  "411019": ["Chinchwad East", 18.2], "411025": ["Girinagar (IAT)", 18.3], "411033": ["Chinchwad Gaon", 18.4],
+  "411035": ["Akurdi", 18.4], "411044": ["Nigdi Pradhikaran", 19.6], "412201": ["Loni Kalbhor", 19.6],
+  "411062": ["Talawade", 20.8], "412110": ["Theur", 21.3], "412115": ["Pirangut", 21.7],
+  "412301": ["Saswad", 22.5], "412101": ["Dehu Road", 23.4], "412205": ["Khed Shivapur", 24.8],
+  "412216": ["Koregaon Bhima", 25.9], "412109": ["Dehu", 26.0], "412213": ["Nasrapur", 28.2],
+  "410506": ["Talegaon Dabhade", 28.4],
+};
+const serviceArea = (pin) => (SERVICE_AREAS[pin] ? { pin, name: SERVICE_AREAS[pin][0], km: SERVICE_AREAS[pin][1] } : null);
+// Riders leave from the Pune City hub: the further the pincode, the longer it takes (always under an hour)
+const etaFor = (base, area) => Math.min(59, base + Math.round(area ? area.km : 0));
+// The shopper's area: their saved pincode, else the Pune City hub
+const currentArea = () => serviceArea(typeof LS !== "undefined" && LS.get("pickd-pin")) || serviceArea(HUB.pin);
+// Minutes for one product to reach the shopper's area
+const arrives = (p) => etaFor(p.eta, currentArea());
+const NOT_SERVED = (pin) => `We don't deliver to ${pin} yet. pickd delivers within ${HUB.radiusKm} km of ${HUB.name}, Pune (${HUB.pin}).`;

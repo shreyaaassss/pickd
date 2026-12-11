@@ -59,7 +59,7 @@
         <p class="field-error" id="sizeErr" role="alert"></p>
       </div>
 
-      <p class="eta-band"><svg class="icon"><use href="#i-bolt"/></svg>Delivered in ${p.eta} minutes across Bengaluru · Try at your door</p>
+      <p class="eta-band" id="etaBand"><svg class="icon"><use href="#i-bolt"/></svg><span></span></p>
 
       <div class="buy-row buy-sticky">
         <button class="btn" id="addBtn">Add to bag</button>
@@ -134,16 +134,26 @@
       () => showToast("Code PICKD10 copied"), () => showToast("Use code PICKD10 in your bag"));
   });
 
-  // Pincode check: pickd delivers inside Bengaluru (560xxx)
+  // Delivery line follows the saved pincode (Pune City by default)
+  function etaBand() {
+    const a = currentArea();
+    $("#etaBand span").textContent = `Delivered in ${etaFor(p.eta, a)} minutes to ${a.name}, Pune · Try at your door`;
+  }
+  etaBand();
+
+  // Pincode check: pickd delivers within 30 km of Pune City (see SERVICE_AREAS in data.js)
   function checkPin() {
     const v = $("#pin").value.trim(), out = $("#pinResult");
     if (!/^\d{6}$/.test(v)) { out.className = "pin-result bad"; out.textContent = "Enter a valid 6-digit pincode"; return; }
-    LS.set("pickd-pin", v);
-    if (v.startsWith("560")) { out.className = "pin-result ok"; out.textContent = `Delivery to ${v} in about ${p.eta} minutes. Free over ₹${FREE_DELIVERY_MIN}.`; }
-    else { out.className = "pin-result bad"; out.textContent = `We don't deliver to ${v} yet — pickd is live across Bengaluru.`; }
+    const a = serviceArea(v);
+    if (a) {
+      LS.set("pickd-pin", v); updateLocation(); etaBand();
+      out.className = "pin-result ok"; out.textContent = `Delivery to ${a.name}, ${v} in about ${etaFor(p.eta, a)} minutes. Free over ₹${FREE_DELIVERY_MIN}.`;
+    } else { out.className = "pin-result bad"; out.textContent = NOT_SERVED(v); }
   }
   $("#pinForm").addEventListener("submit", (e) => { e.preventDefault(); checkPin(); });
   if ($("#pin").value) checkPin();
+  document.addEventListener("pickd:pin", () => { $("#pin").value = LS.get("pickd-pin"); checkPin(); });
 
   // Size guide
   const sg = $("#sizeGuide");

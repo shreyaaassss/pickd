@@ -57,7 +57,7 @@
               <button data-act="inc" aria-label="Increase quantity" ${it.qty >= MAX_QTY ? "disabled" : ""}><svg class="icon"><use href="#i-plus"/></svg></button>
             </div>
           </div>
-          <p class="line-meta"><svg class="icon"><use href="#i-bolt"/></svg>Arrives in ${p.eta} min</p>
+          <p class="line-meta"><svg class="icon"><use href="#i-bolt"/></svg>Arrives in ${arrives(p)} min</p>
           <div class="line-actions">
             <button data-act="wish">Move to wishlist</button>
             <button data-act="del">Remove</button>
