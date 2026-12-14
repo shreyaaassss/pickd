@@ -6,4 +6,5 @@
 # Clerk: keys and local CLI state never go to GitHub
 .env
 .env.*
+!.env.example
 .clerk/
