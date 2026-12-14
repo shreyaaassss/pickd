@@ -1,0 +1,50 @@
+import "server-only";
+import { createClient } from "@supabase/supabase-js";
+import { cacheLife, cacheTag } from "next/cache";
+import type { Catalogue, Details, Side } from "./types";
+
+type Row = {
+  slug: string; name: string; colour: string; print_side: Side | null; details: Details;
+  price_paise: number; mrp_paise: number; base_minutes: number;
+  brands: { name: string };
+  product_images: { side: Side; path: string; position: number }[];
+  product_variants: { sku: string; size: string; stock: number; position: number }[];
+};
+
+/**
+ * Everything on sale, read with the public key so the database's own access rules apply.
+ * Kept for a minute: the exact stock is checked again when an order is placed.
+ */
+export async function getCatalogue(): Promise<Catalogue> {
+  "use cache";
+  cacheLife({ stale: 60, revalidate: 60, expire: 3600 });
+  cacheTag("catalogue");
+
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  if (!url || !key) throw new Error("Supabase keys are missing: run npm run check-env");
+  const db = createClient(url, key, { auth: { persistSession: false } });
+
+  const [products, areas, settings] = await Promise.all([
+    db.from("products")
+      .select("slug, name, colour, print_side, details, price_paise, mrp_paise, base_minutes, brands!inner(name), product_images(side, path, position), product_variants(sku, size, stock, position)")
+      .order("id")
+      .order("position", { referencedTable: "product_images" })
+      .order("position", { referencedTable: "product_variants" })
+      .overrideTypes<Row[], { merge: false }>(),
+    db.from("service_areas").select("pincode, name, distance_km").order("distance_km"),
+    db.from("store_settings").select("free_delivery_min_paise").single(),
+  ]);
+  const failed = products.error ?? areas.error ?? settings.error;
+  if (failed) throw new Error(`Could not load the catalogue: ${failed.message}`);
+
+  return {
+    products: products.data!.map((p) => ({
+      slug: p.slug, name: p.name, brand: p.brands.name, colour: p.colour, printSide: p.print_side,
+      price: p.price_paise, mrp: p.mrp_paise, baseMinutes: p.base_minutes, details: p.details,
+      views: p.product_images.map((v) => ({ side: v.side, src: `/${v.path}` })),
+      sizes: p.product_variants.map(({ sku, size, stock }) => ({ sku, size, stock })),
+    })),
+    areas: areas.data!.map((a) => ({ pin: a.pincode, name: a.name, km: Number(a.distance_km) })),
+    freeDeliveryMin: settings.data!.free_delivery_min_paise,
+  };
+}

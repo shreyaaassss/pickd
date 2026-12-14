@@ -1,0 +1,5 @@
+/* Only what the Next.js app adds; the design itself is in styles.css, shop.css and theme-sahil.css */
+:where(img[data-nimg]) { height: auto; }
+html { --font: var(--font-inter-tight), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.tee-anchor { display: block; height: 0; }
+.pdp > * { min-width: 0; } /* 320px phones: long size rows no longer push the page 2px wide */

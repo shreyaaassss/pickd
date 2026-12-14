@@ -1,0 +1,109 @@
+"use client";
+import Image from "next/image";
+import { useRef, useState } from "react";
+import { etaFor, inr, offPct } from "@/lib/shop";
+import type { Product } from "@/lib/types";
+import { Icon } from "./icon";
+import { Modal } from "./modal";
+import { PinCheck } from "./pin-check";
+import { useShop } from "./shop-provider";
+import { SizePicker } from "./size-picker";
+
+const SIZE_CHART = [["S", 42, 27, 21], ["M", 44, 28, 22], ["L", 46, 29, 23], ["XL", 48, 30, 24], ["XXL", 50, 31, 25]];
+const List = ({ title, items }: { title: string; items?: string[] }) =>
+  !!items?.length && <><h3>{title}</h3><ul>{items.map((t) => <li key={t}>{t}</li>)}</ul></>;
+
+export function ProductView({ product: p }: { product: Product }) {
+  const { area, minutes, wishes, toggleWish, addToBag, setSheet, showToast, freeDeliveryMin } = useShop();
+  const [side, setSide] = useState(p.views[0]?.side);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const [guide, setGuide] = useState(false);
+  const sizes = useRef<HTMLDivElement>(null);
+  const chosen = p.sizes.find((s) => s.size === picked);
+  const soldOut = p.sizes.every((s) => !s.stock);
+
+  const add = () => {
+    if (!chosen) { setError("Please select a size"); sizes.current?.querySelector<HTMLElement>(".size:not([disabled])")?.focus(); return; }
+    addToBag(chosen.sku);
+    setSheet({ product: p, size: chosen.size });
+  };
+  const copyCode = () => (navigator.clipboard ? navigator.clipboard.writeText("PICKD10") : Promise.reject()).then(
+    () => showToast("Code PICKD10 copied"), () => showToast("Use code PICKD10 in your bag"));
+
+  return (
+    <div className="pdp">
+      <div className="pdp-gallery">
+        <div className="pdp-media">
+          {p.views.map((v, i) => <Image key={v.src} src={v.src} alt={`${p.name}, ${v.side} view, worn by a model`} width={900} height={1200} sizes="(max-width: 860px) 100vw, 50vw" hidden={v.side !== side} loading={i ? "lazy" : "eager"} fetchPriority={i ? undefined : "high"} />)}
+        </div>
+        <div className="views" role="group" aria-label="Choose view">
+          {p.views.map((v) => <button key={v.src} type="button" aria-pressed={v.side === side} aria-label={`${v.side === "front" ? "Front" : "Back"} view`} onClick={() => setSide(v.side)}><Image src={v.src} alt="" width={900} height={1200} sizes="72px" /><span>{v.side}</span></button>)}
+        </div>
+      </div>
+      <div className="pdp-info">
+        <div>
+          <p className="pdp-eyebrow">{p.brand}</p>
+          <h1 className="pdp-title">{p.name}</h1>
+          <div className="pdp-price">
+            <b><span className="sr-only">Price </span>{inr(p.price)}</b>
+            <s><span className="sr-only">MRP </span>{inr(p.mrp)}</s>
+            <span className="off">{offPct(p)}% off</span>
+          </div>
+          <p className="tax-note">MRP inclusive of all taxes</p>
+        </div>
+        <div className="offer">
+          <p><code>PICKD10</code>10% off on orders above ₹1,499</p>
+          <button type="button" aria-label="Copy code PICKD10" onClick={copyCode}>Copy</button>
+        </div>
+        <div ref={sizes}>
+          <div className="size-head">
+            <h2 id="sizeLabel">{picked ? `Size: ${picked}` : "Select size"}</h2>
+            <button type="button" className="text-link" onClick={() => setGuide(true)}>Size guide</button>
+          </div>
+          <SizePicker product={p} picked={picked} onPick={(s) => { setPicked(s); setError(""); }} labelledBy="sizeLabel" />
+          <p className="field-error" role="alert">{error}</p>
+        </div>
+        <p className="eta-band"><Icon name="bolt" /><span>Delivered in {minutes(p.baseMinutes)} minutes to {area.name}, Pune · Try at your door</span></p>
+        <div className="buy-row buy-sticky">
+          <button className="btn" onClick={add} disabled={soldOut}>{soldOut ? "Sold out" : "Add to bag"}</button>
+          <button className="wish-big" aria-pressed={wishes.includes(p.slug)} aria-label="Save to wishlist" onClick={() => toggleWish(p.slug)}><Icon name="heart" /></button>
+        </div>
+        <div>
+          <details className="acc" open>
+            <summary>Delivery</summary>
+            <div className="acc-body"><PinCheck live action="Check" success={(a) => `Delivery to ${a.name}, ${a.pin} in about ${etaFor(p.baseMinutes, a)} minutes. Free over ${inr(freeDeliveryMin)}.`} /></div>
+          </details>
+          <details className="acc">
+            <summary>Description &amp; fit</summary>
+            <div className="acc-body">
+              {p.details.intro && <p>{p.details.intro}</p>}
+              <List title="Size & fit" items={p.details.fit} />
+              <List title="Specification" items={p.details.spec} />
+              <List title="Wash care" items={p.details.care} />
+              {chosen && <p className="tax-note">SKU: {chosen.sku}</p>}
+            </div>
+          </details>
+          <details className="acc">
+            <summary>Returns</summary>
+            <div className="acc-body"><ul>
+              <li>Try it on at your door — hand it back to the rider if it doesn&apos;t fit, at no cost.</li>
+              <li>After delivery, return or exchange within 7 days.</li>
+              <li>Prepaid orders are refunded to the original payment method; cash-on-delivery orders to a UPI ID of your choice.</li>
+              <li>Items must be unworn, with tags attached.</li>
+            </ul></div>
+          </details>
+        </div>
+      </div>
+      {guide && (
+        <Modal title="Size guide" onClose={() => setGuide(false)}>
+          <table className="size-table">
+            <thead><tr>{["Size", "Chest (in)", "Length (in)", "Shoulder (in)"].map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
+            <tbody>{SIZE_CHART.map(([s, ...inches]) => <tr key={s}><th scope="row">{s}</th>{inches.map((n, i) => <td key={i}>{n}</td>)}</tr>)}</tbody>
+          </table>
+          <p>Garment measurements. Our tees are oversized — size down for a closer fit.</p>
+        </Modal>
+      )}
+    </div>
+  );
+}
