@@ -1,0 +1,13 @@
+# What Vercel never needs. With this file present, .gitignore is not read, so it is repeated here.
+.env
+.env.*
+.vercel
+.next
+node_modules
+*.tsbuildinfo
+next-env.d.ts
+.DS_Store
+*.pem
+scripts
+supabase
+tests
