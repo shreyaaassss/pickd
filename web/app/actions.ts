@@ -5,6 +5,9 @@ import { updateTag } from "next/cache";
 import { addressProblems, cleanAddress, type AddressInput } from "@/lib/address";
 import { getCatalogue } from "@/lib/catalogue";
 import { adminDb, shopper } from "@/lib/db";
+import { PAYABLE, closeUnpaidOrder, razorpayOrderFor, settle, type PayableOrder } from "@/lib/payments";
+import { checkoutSignatureOk, razorpayKeyId } from "@/lib/razorpay";
+import type { Checkout, PaymentProof } from "@/lib/razorpay-checkout";
 import { toAddress, toCoupon, toFees } from "@/lib/rows";
 import { MAX_QTY } from "@/lib/shop";
 import { totals } from "@/lib/totals";
@@ -29,8 +32,17 @@ async function idsBySku(db: Db, skus: string[]) {
   return new Map(data.map((v) => [v.sku as string, v.id as number]));
 }
 
+type HeldFor = { seconds: number; items: BagLine[] };
+async function readHold(userId: string): Promise<HeldFor | null> {
+  const { data, error } = await adminDb().from("stock_holds").select("quantity, expires_at, product_variants!inner(sku)").eq("user_id", userId)
+    .overrideTypes<{ quantity: number; expires_at: string; product_variants: { sku: string } }[], { merge: false }>();
+  if (error) throw error;
+  const seconds = data.length ? Math.floor((Date.parse(data[0].expires_at) - Date.now()) / 1000) : 0;
+  return seconds > 0 ? { seconds, items: data.map((h) => ({ sku: h.product_variants.sku, qty: h.quantity })) } : null;
+}
+
 /** Brings the browser's bag and wishlist into the account, then returns the account's. Safe to repeat. */
-export async function syncAccount(browserBag: BagLine[], browserWishes: string[]): Promise<Result<{ bag: BagLine[]; wishes: string[] }>> {
+export async function syncAccount(browserBag: BagLine[], browserWishes: string[]): Promise<Result<{ bag: BagLine[]; wishes: string[]; hold: HeldFor | null }>> {
   const me = await shopper();
   if (!me) return SIGNED_OUT;
   const { db, userId } = me;
@@ -70,6 +82,7 @@ export async function syncAccount(browserBag: BagLine[], browserWishes: string[]
     if (wishes.error) throw wishes.error;
     return {
       ok: true,
+      hold: await readHold(userId),
       bag: rows.flatMap((r) => (r.product_variants ? [{ sku: r.product_variants.sku, qty: r.quantity }] : [])),
       wishes: wishes.data.flatMap((w) => (w.products ? [w.products.slug] : [])),
     };
@@ -116,7 +129,7 @@ export async function findCoupon(code: string): Promise<Result<{ coupon: Coupon 
     if (!coupon) return { ok: false, error: "That code isn't valid" };
     const me = coupon.firstOrderOnly ? await shopper() : null;
     if (me) {
-      const { count, error } = await me.db.from("orders").select("id", { count: "exact", head: true }).neq("status", "cancelled");
+      const { count, error } = await me.db.from("orders").select("id", { count: "exact", head: true }).not("status", "in", "(cancelled,awaiting_payment)");
       if (error) throw error;
       if (count) return { ok: false, error: `${coupon.code} is only for your first order` };
     }
@@ -150,19 +163,70 @@ const ORDER_ERRORS: Record<string, string> = {
   COUPON_NOT_VALID: "Your coupon can't be used on this order. Remove it in your bag and try again.",
   PAYMENT_METHOD_UNAVAILABLE: "That payment method isn't available. Choose another one.",
 };
+/**
+ * Keeps everything in the saved bag for this shopper for 10 minutes while they choose how to pay.
+ * An unfinished payment is ended first. If that one turns out to be paid, its order is returned instead.
+ */
+export async function holdStock(): Promise<Result<{ hold: HeldFor } | { paidOrder: string }> | { ok: false; error: string; short: boolean }> {
+  const me = await shopper();
+  if (!me) return SIGNED_OUT;
+  try {
+    const { paid } = await closeUnpaidOrder(adminDb(), me.userId);
+    if (paid) return { ok: true, paidOrder: paid };
+    const { error } = await adminDb().rpc("hold_stock", { p_user_id: me.userId });
+    if (error) {
+      const known = ORDER_ERRORS[error.message];
+      if (!known) throw error;
+      return { ok: false, error: known, short: true };
+    }
+    const hold = await readHold(me.userId);
+    return hold ? { ok: true, hold } : TRY_AGAIN;
+  } catch (e) { return failed("holdStock", e); }
+}
+
+export async function releaseHold(): Promise<Result<object>> {
+  const me = await shopper();
+  if (!me) return SIGNED_OUT;
+  try {
+    await closeUnpaidOrder(adminDb(), me.userId);
+    const { error } = await adminDb().rpc("release_hold", { p_user_id: me.userId });
+    if (error) throw error;
+    return { ok: true };
+  } catch (e) { return failed("releaseHold", e); }
+}
+
 type OrderInput = { key: string; addressId: number; payment: Payment; coupon: string | null; expectedTotal: number };
 
-/** Places the order for the signed-in shopper's saved bag. No money is taken yet. */
-export async function placeOrder({ key, addressId, payment, coupon, expectedTotal }: OrderInput): Promise<Result<{ orderId: string }>> {
+type Placed = { orderId: string; checkout?: Checkout };
+type ToPay = PayableOrder & { payment_method: Payment; address: { full_name: string; phone: string } };
+
+/** Online orders still have to be paid: this is what the browser needs to open Razorpay. */
+async function placed(order: ToPay): Promise<{ ok: true } & Placed> {
+  if (order.status !== "awaiting_payment" || order.payment_method === "cod") return { ok: true, orderId: order.id };
+  return {
+    ok: true, orderId: order.id,
+    checkout: {
+      key: razorpayKeyId(), razorpayOrderId: await razorpayOrderFor(adminDb(), order), amount: order.total_paise,
+      method: order.payment_method, name: order.address.full_name, phone: order.address.phone,
+    },
+  };
+}
+
+/** Places the order for the signed-in shopper's saved bag. Online orders wait for their payment. */
+export async function placeOrder({ key, addressId, payment, coupon, expectedTotal }: OrderInput): Promise<Result<Placed> | { ok: false; error: string; restart: true }> {
   const me = await shopper();
   if (!me) return SIGNED_OUT;
   if (!/^[0-9a-f-]{36}$/.test(key) || !Number.isInteger(addressId)) return TRY_AGAIN;
   const admin = adminDb();
   try {
     // A retry after a lost connection: the order already went through
-    const before = await admin.from("orders").select("id").eq("user_id", me.userId).eq("idempotency_key", key).maybeSingle();
+    const before = await admin.from("orders").select(`${PAYABLE}, payment_method, address`).eq("user_id", me.userId).eq("idempotency_key", key).maybeSingle();
     if (before.error) throw before.error;
-    if (before.data) return { ok: true, orderId: before.data.id };
+    if (before.data?.status === "cancelled") return { ok: false, error: "That payment ran out of time. Tap again to start a new one.", restart: true };
+    if (before.data) return await placed(before.data as unknown as ToPay);
+    // Another unfinished payment, perhaps in another tab
+    const { paid } = await closeUnpaidOrder(admin, me.userId);
+    if (paid) return { ok: true, orderId: paid };
 
     // Never charge a different amount from the one on the button
     const [bag, settings, rule] = await Promise.all([
@@ -189,6 +253,24 @@ export async function placeOrder({ key, addressId, payment, coupon, expectedTota
       return { ok: false, error: known };
     }
     updateTag("catalogue"); // stock just went down
-    return { ok: true, orderId: (data as { id: string }).id };
+    return await placed(data as ToPay);
   } catch (e) { return failed("placeOrder", e); }
+}
+
+/** Asks Razorpay whether an order is paid. "waiting" means not yet. */
+export async function checkPayment(orderId: string, proof?: PaymentProof): Promise<Result<{ waiting: boolean }>> {
+  const me = await shopper();
+  if (!me) return SIGNED_OUT;
+  if (!/^[0-9a-f-]{36}$/.test(orderId)) return TRY_AGAIN;
+  try {
+    const { data, error } = await adminDb().from("orders").select(PAYABLE).eq("id", orderId).eq("user_id", me.userId).maybeSingle();
+    if (error) throw error;
+    if (!data) return TRY_AGAIN;
+    const order = data as PayableOrder;
+    if (proof && !checkoutSignatureOk(String(order.razorpay_order_id), String(proof.paymentId), proof.signature)) throw new Error("bad checkout signature");
+    if (order.status !== "awaiting_payment") return { ok: true, waiting: false };
+    const now = await settle(adminDb(), order);
+    if (now.status !== "awaiting_payment") updateTag("catalogue");
+    return { ok: true, waiting: now.status === "awaiting_payment" };
+  } catch (e) { return failed("checkPayment", e); }
 }

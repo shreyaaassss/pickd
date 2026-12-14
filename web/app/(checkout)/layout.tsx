@@ -11,7 +11,7 @@ export default function CheckoutLayout({ children }: { children: React.ReactNode
         <span className="secure"><Icon name="lock" /><b>Secure checkout</b></span>
       </header>
       <main id="main">{children}</main>
-      <p className="co-footer">This is a demo checkout. Orders are saved, but no payment is taken and nothing is shipped.</p>
+      <p className="co-footer">This is a test checkout. No real money is taken and nothing is shipped.</p>
     </>
   );
 }

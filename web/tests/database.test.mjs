@@ -128,7 +128,9 @@ test("bad orders are refused and change nothing", async () => {
 
 test("the first-order coupon works once", async () => {
   const addr = await shop(A, [["CEL-ATHENA-BLK-M", 1]]);
-  assert.equal((await place(A, addr, { coupon: "FIRST100" })).total_paise, 119900);
+  const first = await place(A, addr, { coupon: "FIRST100" });
+  assert.equal(first.total_paise, 119900);
+  await pay(first);
   await shop(A, [["CEL-ATHENA-BLK-M", 1]]);
   await refuses(/COUPON_NOT_VALID/, "select public.place_order($1, $2, 'upi', $3, 'FIRST100')", [A, addr, randomUUID()]);
 });
@@ -193,4 +195,144 @@ test("nobody can give themselves a role or a brand", async () => {
   await refuses(/permission denied/, "insert into user_roles (user_id, role) values ($1, 'admin')", [A]);
   await refuses(/permission denied/, "insert into brand_members (brand_id, user_id, role) values (1, $1, 'owner')", [A]);
   await refuses(/permission denied/, "update brands set status = 'active'");
+});
+
+const held = async (sku) => (await rows("select stock, held from product_variants where sku = $1", [sku]))[0];
+const hold = (user) => rows("select hold_stock($1) as until", [user]).then((r) => r[0].until);
+const ATHENA = "CEL-ATHENA-BLK-M", HORSES = "CEL-HORSES-BLK-L";
+
+test("a size held while someone pays can't be held or bought by anyone else", async () => {
+  const a = await shop(A, [[ATHENA, 2]]), b = await shop(B, [[ATHENA, 1]]);
+  await db.query("update product_variants set stock = 2 where sku = $1", [ATHENA]);
+  const minutes = (new Date(await hold(A)) - Date.now()) / 60000;
+  assert.ok(minutes > 9 && minutes <= 10.1, `${minutes}`);
+  assert.deepEqual(await held(ATHENA), { stock: 2, held: 2 });
+  await refuses(/OUT_OF_STOCK/, "select hold_stock($1)", [B]);
+  await refuses(/OUT_OF_STOCK/, "select * from place_order($1, $2, 'upi', $3)", [B, b, randomUUID()]);
+  await place(A, a); // the hold becomes the order
+  assert.deepEqual(await held(ATHENA), { stock: 0, held: 0 });
+  assert.equal((await rows("select * from stock_holds")).length, 0);
+});
+
+test("holding again follows the bag and never counts twice", async () => {
+  await shop(A, [[ATHENA, 2], [HORSES, 1]]);
+  await hold(A); await hold(A);
+  assert.equal((await held(ATHENA)).held, 2);
+  await db.query("update bag_items set quantity = 1 where user_id = $1 and variant_id = $2", [A, (await variant(ATHENA)).id]);
+  await db.query("delete from bag_items where user_id = $1 and variant_id = $2", [A, (await variant(HORSES)).id]);
+  await hold(A);
+  assert.equal((await held(ATHENA)).held, 1);
+  assert.equal((await held(HORSES)).held, 0);
+  await db.query("select release_hold($1)", [A]);
+  assert.equal((await held(ATHENA)).held, 0);
+});
+
+test("a hold is all or nothing, and an empty bag holds nothing", async () => {
+  await shop(A, [[ATHENA, 1], [HORSES, 1]]);
+  await db.query("update product_variants set stock = 0 where sku = $1", [HORSES]);
+  await refuses(/OUT_OF_STOCK/, "select hold_stock($1)", [A]);
+  assert.equal((await held(ATHENA)).held, 0);
+  await refuses(/BAG_EMPTY/, "select hold_stock($1)", [B]);
+});
+
+test("an expired hold frees the size, with or without the clean-up job", async () => {
+  await shop(A, [[ATHENA, 1]]); const b = await shop(B, [[ATHENA, 1]]);
+  await db.query("update product_variants set stock = 1 where sku = $1", [ATHENA]);
+  const expire = () => db.query("update stock_holds set expires_at = now() - interval '1 minute' where user_id = $1", [A]);
+  await hold(A);
+  assert.equal((await rows("select release_expired_holds() n"))[0].n, 0);
+  await expire();
+  assert.equal((await rows("select release_expired_holds() n"))[0].n, 1);
+  assert.equal((await held(ATHENA)).held, 0);
+  await hold(A); await expire();
+  await place(B, b);
+  assert.deepEqual(await held(ATHENA), { stock: 0, held: 0 });
+});
+
+test("visitors see how many are held but not who holds them, and can't hold stock themselves", async () => {
+  for (const role of ["anon", "authenticated"]) {
+    await as(role, A);
+    assert.equal((await rows("select held from product_variants where sku = $1", [ATHENA])).length, 1);
+    await refuses(/permission denied/, "select * from stock_holds");
+    await refuses(/permission denied/, "select hold_stock($1)", [A]);
+    await refuses(/permission denied/, "select release_hold($1)", [B]);
+    await refuses(/permission denied/, "select release_expired_holds()");
+  }
+});
+
+const pay = (o, id = `pay_${o.id}`, amount = o.total_paise, method = "upi") =>
+  rows("select * from confirm_payment($1, $2, $3, $4)", [o.id, id, amount, method]).then((r) => r[0]);
+const bagOf = (user) => rows("select quantity from bag_items where user_id = $1 order by variant_id", [user]).then((r) => r.map((x) => x.quantity));
+const orderNow = (o) => rows("select status, payment_status, razorpay_payment_id from orders where id = $1", [o.id]).then((r) => r[0]);
+
+test("an online order reserves stock, and is placed only when the exact amount is paid", async () => {
+  const a = await shop(A, [[ATHENA, 2]]), before = (await held(ATHENA)).stock;
+  const o = await place(A, a, { pay: "card" });
+  assert.equal(o.status, "awaiting_payment");
+  assert.equal((await held(ATHENA)).stock, before - 2);
+  assert.deepEqual(await bagOf(A), [2], "the bag is kept until the payment arrives");
+  await refuses(/WRONG_PAYMENT/, "select confirm_payment($1, 'pay_x', $2, 'upi')", [o.id, o.total_paise - 1]);
+  const paid = await pay(o);
+  assert.deepEqual([paid.status, paid.payment_status, paid.payment_method], ["placed", "paid", "upi"]);
+  assert.deepEqual(await bagOf(A), []);
+  await pay(o); await pay(o, "pay_other"); // repeated messages change nothing
+  assert.equal((await orderNow(o)).razorpay_payment_id, `pay_${o.id}`);
+  assert.equal((await held(ATHENA)).stock, before - 2);
+  assert.equal((await rows("select * from order_events where order_id = $1", [o.id])).length, 2);
+});
+
+test("what was added to the bag while paying stays there", async () => {
+  const a = await shop(A, [[ATHENA, 1]]), o = await place(A, a);
+  await db.query("update bag_items set quantity = 3 where user_id = $1", [A]);
+  await db.query("insert into bag_items (user_id, variant_id, quantity) values ($1, $2, 1)", [A, (await variant(HORSES)).id]);
+  await pay(o);
+  assert.deepEqual((await bagOf(A)).sort(), [1, 2]);
+});
+
+test("an unfinished payment gives the stock back once, and paying late is owed a refund", async () => {
+  const a = await shop(A, [[ATHENA, 2]]), before = (await held(ATHENA)).stock, o = await place(A, a);
+  const tidy = () => rows("select cancel_unpaid_orders() n").then((r) => r[0].n);
+  assert.equal(await tidy(), 0, "not before its time is up");
+  await db.query("update orders set pay_by = now() - interval '1 minute' where id = $1", [o.id]);
+  assert.equal(await tidy(), 1); assert.equal(await tidy(), 0);
+  assert.equal((await held(ATHENA)).stock, before);
+  assert.deepEqual(await bagOf(A), [2]);
+  assert.deepEqual([(await orderNow(o)).status, (await orderNow(o)).payment_status], ["cancelled", "failed"]);
+  const late = await pay(o);
+  assert.deepEqual([late.status, late.payment_status], ["cancelled", "paid"]);
+  assert.equal((await held(ATHENA)).stock, before);
+  await db.query("select record_refund($1, 'rfnd_1')", [o.id]); await db.query("select record_refund($1, 'rfnd_2')", [o.id]);
+  assert.equal((await orderNow(o)).payment_status, "refunded");
+  assert.equal((await rows("select * from order_events where order_id = $1 and status = 'refunded'", [o.id])).length, 1);
+});
+
+test("a first-order coupon can be used again after an unfinished payment", async () => {
+  const a = await shop(A, [[ATHENA, 1]]), o = await place(A, a, { coupon: "FIRST100" });
+  await refuses(/COUPON_NOT_VALID/, "select place_order($1, $2, 'upi', $3, 'FIRST100')", [A, a, randomUUID()]);
+  await refuses(/orders_one_unpaid_idx/, "select place_order($1, $2, 'upi', $3)", [A, a, randomUUID()]);
+  await db.query("select close_orders(array[$1::uuid], array['awaiting_payment'], 'x')", [o.id]);
+  assert.equal((await place(A, a, { coupon: "FIRST100" })).coupon_code, "FIRST100");
+});
+
+test("staff can cancel a paid order, but not one that has left", async () => {
+  const a = await shop(A, [[ATHENA, 1]]), before = (await held(ATHENA)).stock, o = await place(A, a);
+  await pay(o);
+  const cancel = () => rows("select close_orders(array[$1::uuid], array['placed', 'packed'], 'x') n", [o.id]).then((r) => r[0].n);
+  await db.query("update orders set status = 'picked_up' where id = $1", [o.id]);
+  assert.equal(await cancel(), 0);
+  await db.query("update orders set status = 'packed' where id = $1", [o.id]);
+  assert.equal(await cancel(), 1);
+  assert.deepEqual([(await orderNow(o)).status, (await orderNow(o)).payment_status], ["cancelled", "paid"]);
+  assert.equal((await held(ATHENA)).stock, before);
+});
+
+test("shoppers can't mark an order paid, refunded or cancelled", async () => {
+  const id = randomUUID();
+  for (const role of ["anon", "authenticated"]) {
+    await as(role, A);
+    await refuses(/permission denied/, "select confirm_payment($1, 'p', 1, 'upi')", [id]);
+    await refuses(/permission denied/, "select record_refund($1, 'r')", [id]);
+    await refuses(/permission denied/, "select close_orders(array[$1::uuid], array['placed'], 'x')", [id]);
+    await refuses(/permission denied/, "select cancel_unpaid_orders()");
+  }
 });

@@ -2,29 +2,33 @@
 import Image from "next/image";
 import { useRef, useState } from "react";
 import { etaFor, inr, offPct } from "@/lib/shop";
+import { SIZE_CHART } from "@/lib/sizing";
 import type { Product } from "@/lib/types";
 import { Icon } from "./icon";
 import { Modal } from "./modal";
 import { PinCheck } from "./pin-check";
 import { useShop } from "./shop-provider";
+import { SizeFinder, SizeHint } from "./size-finder";
 import { SizePicker } from "./size-picker";
 
-const SIZE_CHART = [["S", 42, 27, 21], ["M", 44, 28, 22], ["L", 46, 29, 23], ["XL", 48, 30, 24], ["XXL", 50, 31, 25]];
 const List = ({ title, items }: { title: string; items?: string[] }) =>
   !!items?.length && <><h3>{title}</h3><ul>{items.map((t) => <li key={t}>{t}</li>)}</ul></>;
 
-export function ProductView({ product: p }: { product: Product }) {
-  const { area, minutes, wishes, toggleWish, addToBag, setSheet, showToast, fees } = useShop();
+export function ProductView({ product }: { product: Product }) {
+  const { live, area, minutes, wishes, toggleWish, addToBag, setSheet, showToast, fees } = useShop();
+  const p = live(product);
   const [side, setSide] = useState(p.views[0]?.side);
   const [picked, setPicked] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [guide, setGuide] = useState(false);
+  const [finder, setFinder] = useState(false);
   const sizes = useRef<HTMLDivElement>(null);
   const chosen = p.sizes.find((s) => s.size === picked);
   const soldOut = p.sizes.every((s) => !s.stock);
 
   const add = () => {
     if (!chosen) { setError("Please select a size"); sizes.current?.querySelector<HTMLElement>(".size:not([disabled])")?.focus(); return; }
+    if (!chosen.stock) { setError("That size just sold out. Choose another one."); return; }
     addToBag(chosen.sku);
     setSheet({ product: p, size: chosen.size });
   };
@@ -62,6 +66,7 @@ export function ProductView({ product: p }: { product: Product }) {
             <button type="button" className="text-link" onClick={() => setGuide(true)}>Size guide</button>
           </div>
           <SizePicker product={p} picked={picked} onPick={(s) => { setPicked(s); setError(""); }} labelledBy="sizeLabel" />
+          <SizeHint product={p} picked={picked} onPick={(s) => { setPicked(s); setError(""); }} onEdit={() => setFinder(true)} />
           <p className="field-error" role="alert">{error}</p>
         </div>
         <p className="eta-band"><Icon name="bolt" /><span>Delivered in {minutes(p.baseMinutes)} minutes to {area.name}, Pune · Try at your door</span></p>
@@ -95,6 +100,7 @@ export function ProductView({ product: p }: { product: Product }) {
           </details>
         </div>
       </div>
+      {finder && <SizeFinder onClose={() => setFinder(false)} />}
       {guide && (
         <Modal title="Size guide" onClose={() => setGuide(false)}>
           <table className="size-table">

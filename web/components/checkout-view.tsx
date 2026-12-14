@@ -1,10 +1,14 @@
 "use client";
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
-import { getAddresses, placeOrder } from "@/app/actions";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useUser } from "@clerk/nextjs";
+import { checkPayment, getAddresses, holdStock, placeOrder } from "@/app/actions";
+import { loadRazorpay, openRazorpay } from "@/lib/razorpay-checkout";
 import { addressLine, fmtPhone, inr, newKey } from "@/lib/shop";
 import type { Address, Payment } from "@/lib/types";
+import { startHold } from "@/lib/use-bag";
 import { useLocal } from "@/lib/use-local";
 import { useTotals } from "@/lib/use-totals";
 import { useAccount } from "./account";
@@ -122,11 +126,51 @@ function AddressStep({ addresses, picked, onPick, onNext, onAdded }: { addresses
   );
 }
 
+/** Holds the bag's sizes while the payment step is open, and gives them back when the shopper leaves it. */
+function useHold(onPaid: (orderId: string) => void) {
+  const { setHold, endHold, refreshStock } = useShop();
+  const [short, setShort] = useState("");
+  const holdAgain = useCallback(async () => {
+    const res = await holdStock().catch(() => null);
+    if (res?.ok && "paidOrder" in res) onPaid(res.paidOrder);
+    else if (res?.ok) { setHold(startHold(res.hold)); setShort(""); }
+    else if (res && "short" in res) { setShort(res.error); refreshStock().catch(() => {}); }
+    // Any other failure: carry on without a hold, since placing the order checks the stock again
+  }, [setHold, refreshStock, onPaid]);
+  useEffect(() => {
+    // Waiting a tick lets a quick back-and-forth cancel itself
+    const t = setTimeout(holdAgain, 0);
+    return () => { clearTimeout(t); endHold(); };
+  }, [holdAgain, endHold]);
+  return { short, holdAgain };
+}
+
+function HoldStatus({ holdAgain, short }: { holdAgain: () => void; short: string }) {
+  const { hold, endHold } = useShop();
+  const [left, setLeft] = useState<number | null>(null);
+  const until = hold?.until;
+  useEffect(() => {
+    if (!until) return;
+    const tick = () => setLeft(Math.max(0, Math.ceil((until - Date.now()) / 1000)));
+    const first = setTimeout(tick, 0), timer = setInterval(tick, 1000);
+    const end = setTimeout(endHold, Math.max(0, until - Date.now()));
+    return () => { clearTimeout(first); clearInterval(timer); clearTimeout(end); };
+  }, [until, endHold]);
+  if (short) return <p className="field-error" role="alert">{short}</p>;
+  if (left === null) return <p className="line-meta">Holding your sizes…</p>;
+  if (left > 0 && hold) return <p className="line-meta"><Icon name="lock" /><span>Your sizes are held for <b role="timer" aria-live="off">{Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}</b></span></p>;
+  return <div className="hold-over" role="status"><p>Your hold has ended. You can still order while stock lasts.</p><button type="button" className="text-link" onClick={holdAgain}>Hold again</button></div>;
+}
+
 function PaymentStep({ address, payment: wanted, setPayment, onPlaced }: { address: Address; payment: Payment; setPayment: (p: Payment) => void; onPlaced: () => void }) {
   const { fees, coupon, bagOrdered, reloadBag } = useShop();
+  const { user } = useUser();
+  const router = useRouter();
+  const finish = useRef((orderId: string) => { router.push(`/orders/${orderId}`); bagOrdered(); onPlaced(); });
+  const [onPaid] = useState(() => (orderId: string) => finish.current(orderId));
+  const { short, holdAgain } = useHold(onPaid);
   const payment = wanted === "cod" && !fees.codEnabled ? "upi" : wanted;
   const t = useTotals(payment);
-  const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const key = useRef<string>(null); // the same for every retry of this order, so it can only be placed once
@@ -137,12 +181,26 @@ function PaymentStep({ address, payment: wanted, setPayment, onPlaced }: { addre
     key.current ??= newKey();
     const res = await placeOrder({ key: key.current, addressId: address.id, payment, coupon: t.coupon ? coupon!.code : null, expectedTotal: t.total })
       .catch(() => ({ ok: false as const, error: "We lost the connection. Tap again: you won't be charged or ordered twice." }));
-    setBusy(false);
-    if (!res.ok) { setError(res.error); reloadBag(); return; }
+    if (!res.ok) {
+      setBusy(false); setError(res.error); reloadBag();
+      if ("restart" in res) key.current = null;
+      return;
+    }
     key.current = null;
-    router.push(`/orders/${res.orderId}`);
-    bagOrdered(); onPlaced();
+    if (res.checkout) {
+      const proof = await openRazorpay(res.checkout, user?.primaryEmailAddress?.emailAddress).catch(() => "unavailable" as const);
+      if (!proof || proof === "unavailable") {
+        await holdAgain(); // ends this order and holds the sizes again, or finds that it was paid after all
+        setBusy(false);
+        setError(proof ? "The payment window didn't open. Check your connection and try again." : "Payment not completed. Your bag is saved, so you can try again.");
+        return;
+      }
+      // If this can't confirm it, the order page keeps asking
+      await checkPayment(res.orderId, proof).catch(() => {});
+    }
+    onPaid(res.orderId);
   };
+  useEffect(() => { if (payment !== "cod") loadRazorpay().catch(() => {}); }, [payment]);
   const option = (value: Payment, icon: string, title: string, text: string) => (
     <label className="opt"><input type="radio" name="pay" checked={payment === value} onChange={() => setPayment(value)} />
       <span><b><Icon name={icon} className="pay-icon" />{title}</b><p>{text}</p></span></label>
@@ -152,12 +210,14 @@ function PaymentStep({ address, payment: wanted, setPayment, onPlaced }: { addre
       <Title>Choose payment</Title>
       <fieldset className="pay-list" disabled={busy}><legend className="sr-only">Payment method</legend>
         {option("upi", "phone", "UPI", "Pay with any UPI app")}
-        {option("card", "card", "Credit / debit card", "You'll enter card details on your bank's secure page")}
+        {option("card", "card", "Credit / debit card", "Enter your card in Razorpay's secure window")}
         {fees.codEnabled && option("cod", "cash", "Cash on delivery", `Pay cash or UPI to the rider · ${inr(fees.cod)} handling fee`)}
       </fieldset>
-      <p className="demo-note">Demo checkout: your order is saved, but no payment is taken and nothing is shipped.</p>
+      <p className="demo-note">Test checkout: no real money is taken and nothing is shipped.</p>
+      {!busy && <HoldStatus holdAgain={holdAgain} short={short} />}
       <p className="field-error" role="alert">{error}</p>
-      <button className="btn" onClick={place} disabled={busy} aria-busy={busy}>{busy ? "Placing your order…" : `Place order · ${inr(t.total)}`}</button>
+      {short && <Link className="btn btn-outline" href="/bag">Update your bag</Link>}
+      <button className="btn" onClick={place} disabled={busy || !!short} aria-busy={busy}>{busy ? (payment === "cod" ? "Placing your order…" : "Waiting for your payment…") : `${payment === "cod" ? "Place order" : "Pay"} · ${inr(t.total)}`}</button>
     </section>
   );
 }

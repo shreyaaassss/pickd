@@ -6,6 +6,7 @@ import type { Product } from "@/lib/types";
 import { Icon } from "./icon";
 import { PriceRow } from "./product-card";
 import { useShop } from "./shop-provider";
+import { SizeHint } from "./size-finder";
 import { SizePicker } from "./size-picker";
 
 /** Side panel: asks for a size first, then confirms what was added. */
@@ -14,8 +15,9 @@ export function BagSheet() {
   return sheet && <Panel key={sheet.product.slug} product={sheet.product} size={sheet.size} />;
 }
 
-function Panel({ product: p, size }: { product: Product; size: string | null }) {
-  const { setSheet, addToBag, bagCount, minutes } = useShop();
+function Panel({ product, size }: { product: Product; size: string | null }) {
+  const { live, setSheet, addToBag, bagCount, minutes } = useShop();
+  const p = live(product);
   const [pick, setPick] = useState<string | null>(null);
   const [error, setError] = useState("");
   const panel = useRef<HTMLElement>(null), title = useRef<HTMLHeadingElement>(null);
@@ -45,6 +47,7 @@ function Panel({ product: p, size }: { product: Product; size: string | null }) 
   const add = () => {
     const chosen = p.sizes.find((s) => s.size === pick);
     if (!chosen) { setError("Please select a size"); firstSize()?.focus(); return; }
+    if (!chosen.stock) { setError("That size just sold out. Choose another one."); return; }
     addToBag(chosen.sku);
     setSheet({ product: p, size: chosen.size });
     title.current?.focus();
@@ -75,6 +78,7 @@ function Panel({ product: p, size }: { product: Product; size: string | null }) 
         ) : (
           <>
             <SizePicker product={p} picked={pick} onPick={(s) => { setPick(s); setError(""); }} legend="Size" />
+            <SizeHint product={p} picked={pick} onPick={(s) => { setPick(s); setError(""); }} />
             <p className="field-error" role="alert">{error}</p>
             <div className="sheet-actions">
               <button className="btn" onClick={add}>Add to bag</button>

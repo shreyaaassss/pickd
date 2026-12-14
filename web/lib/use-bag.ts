@@ -3,14 +3,18 @@ import { useAuth } from "@clerk/nextjs";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { saveBag, saveWish, syncAccount } from "@/app/actions";
 import { MAX_QTY } from "./shop";
-import type { BagLine, Coupon, Product } from "./types";
+import type { BagLine, Coupon, Hold, Product } from "./types";
 import { readLocal, useLocal } from "./use-local";
+import type { useStock } from "./use-stock";
 
 const BAG = "pickd-bag", WISH = "pickd-wish";
 const NO_LINES: BagLine[] = [];
 const NO_SLUGS: string[] = [];
 type Account = { userId: string; bag: BagLine[]; wishes: string[] };
 export type BagItem = { product: Product; sku: string; size: string; stock: number; qty: number };
+
+/** The server says how long is left, so a wrong clock on the phone doesn't matter. */
+export const startHold = ({ seconds, items }: { seconds: number; items: BagLine[] }): Hold => ({ until: Date.now() + seconds * 1000, items });
 
 const setLine = (bag: BagLine[], sku: string, qty: number) =>
   !qty ? bag.filter((l) => l.sku !== sku)
@@ -21,7 +25,7 @@ const setLine = (bag: BagLine[], sku: string, qty: number) =>
  * Bag and wishlist. Signed out, they live in this browser. On sign-in they move into the
  * account, and from then on every change shows at once and is saved to the database.
  */
-export function useBag(products: Product[], showToast: (text: string) => void) {
+export function useBag(products: Product[], { live, setHold }: Pick<ReturnType<typeof useStock>, "live" | "setHold">, showToast: (text: string) => void) {
   const { isLoaded, userId } = useAuth();
   const [localBag, setLocalBag] = useLocal<BagLine[]>(BAG, NO_LINES);
   const [localWishes, setLocalWishes] = useLocal<string[]>(WISH, NO_SLUGS);
@@ -42,11 +46,12 @@ export function useBag(products: Product[], showToast: (text: string) => void) {
         if (JSON.stringify([readLocal(BAG, NO_LINES), readLocal(WISH, NO_SLUGS)]) !== JSON.stringify([bag, wishes])) continue;
         setLocalBag(NO_LINES); setLocalWishes(NO_SLUGS);
         setFailedFor(null);
+        setHold(res.hold && startHold(res.hold));
         return setAccount({ userId, bag: res.bag, wishes: res.wishes });
       }
     })();
     return () => { stale = true; };
-  }, [userId, attempt, setLocalBag, setLocalWishes]);
+  }, [userId, attempt, setLocalBag, setLocalWishes, setHold]);
 
   const mine = userId && account?.userId === userId ? account : null;
   const bag = mine?.bag ?? localBag, savedWishes = mine?.wishes ?? localWishes;
@@ -66,7 +71,7 @@ export function useBag(products: Product[], showToast: (text: string) => void) {
     saved(saveBag(lines));
   }, [mine, setLocalBag, saved]);
 
-  const bySku = useMemo(() => new Map(products.flatMap((product) => product.sizes.map((s) => [s.sku, { product, ...s }] as const))), [products]);
+  const bySku = useMemo(() => new Map(products.map(live).flatMap((product) => product.sizes.map((s) => [s.sku, { product, ...s }] as const))), [products, live]);
   const items: BagItem[] = useMemo(() => bag.flatMap((l) => { const v = bySku.get(l.sku); return v ? [{ ...v, qty: l.qty }] : []; }), [bag, bySku]);
   const qtyOf = (sku: string) => bag.find((l) => l.sku === sku)?.qty ?? 0;
 
@@ -88,7 +93,7 @@ export function useBag(products: Product[], showToast: (text: string) => void) {
     setQty: (sku: string, qty: number) => change([{ sku, qty: Math.max(0, Math.min(MAX_QTY, qty)) }]),
     changeSize: (from: string, to: string) => change([{ sku: to, qty: Math.min(MAX_QTY, qtyOf(from) + qtyOf(to)) }, { sku: from, qty: 0 }]),
     /** After an order the database has already emptied the bag */
-    bagOrdered: () => { setAccount((a) => a && { ...a, bag: [] }); setCoupon(null); },
+    bagOrdered: () => { setAccount((a) => a && { ...a, bag: [] }); setCoupon(null); setHold(null); },
     wishes, setWish,
     toggleWish: (slug: string) => {
       const on = !wishes.includes(slug);

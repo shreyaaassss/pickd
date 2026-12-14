@@ -4,6 +4,7 @@ import { HUB, etaFor } from "@/lib/shop";
 import type { Area, Catalogue, Product, Tab } from "@/lib/types";
 import { useBag } from "@/lib/use-bag";
 import { useLocal } from "@/lib/use-local";
+import { useStock } from "@/lib/use-stock";
 
 type Sheet = { product: Product; size: string | null } | null;
 const KNOWN_TAB = /^#tees(?:-(back|front|black|white))?$/;
@@ -24,7 +25,8 @@ function useShopState({ products, areas, fees, coupons }: Catalogue) {
     timer.current = setTimeout(() => setToast((t) => ({ ...t, show: false })), 2600);
   }, []);
 
-  const bag = useBag(products, showToast);
+  const stock = useStock();
+  const bag = useBag(products, stock, showToast);
 
   /* Store filter, shared by the menu, tiles, hero buttons and tabs. "menu" is the clicked
      menu entry: New In and Celestial Store both mean "all", so the last one clicked is underlined. */
@@ -44,7 +46,7 @@ function useShopState({ products, areas, fees, coupons }: Catalogue) {
   const [locationOpen, setLocationOpen] = useState(false);
 
   return {
-    products, areas, fees, coupons, ...bag,
+    products, areas, fees, coupons, ...stock, ...bag,
     pin, setPin, findArea, area, minutes, toast, showToast,
     tab: filter.tab, menu: filter.menu, setTab, sheet, setSheet, locationOpen, setLocationOpen,
   };

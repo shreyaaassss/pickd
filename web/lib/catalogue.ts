@@ -9,7 +9,7 @@ type Row = {
   price_paise: number; mrp_paise: number; base_minutes: number;
   brands: { name: string };
   product_images: { side: Side; path: string; position: number }[];
-  product_variants: { sku: string; size: string; stock: number; position: number }[];
+  product_variants: { sku: string; size: string; stock: number; held: number; position: number }[];
 };
 
 /** Coupons shown to everyone in the bag. Any other active code works too, but must be typed in. */
@@ -17,7 +17,7 @@ const ADVERTISED = ["PICKD10", "FIRST100"];
 
 /**
  * Everything on sale, read with the public key so the database's own access rules apply.
- * Kept for a minute: the exact stock is checked again when an order is placed.
+ * Kept for a minute. Open pages get live stock on top of this (lib/use-stock.ts).
  */
 export async function getCatalogue(): Promise<Catalogue> {
   "use cache";
@@ -27,7 +27,7 @@ export async function getCatalogue(): Promise<Catalogue> {
   const db = publicDb();
   const [products, areas, settings, coupons] = await Promise.all([
     db.from("products")
-      .select("slug, name, colour, print_side, details, price_paise, mrp_paise, base_minutes, brands!inner(name), product_images(side, path, position), product_variants(sku, size, stock, position)")
+      .select("slug, name, colour, print_side, details, price_paise, mrp_paise, base_minutes, brands!inner(name), product_images(side, path, position), product_variants(sku, size, stock, held, position)")
       .order("id")
       .order("position", { referencedTable: "product_images" })
       .order("position", { referencedTable: "product_variants" })
@@ -44,7 +44,7 @@ export async function getCatalogue(): Promise<Catalogue> {
       slug: p.slug, name: p.name, brand: p.brands.name, colour: p.colour, printSide: p.print_side,
       price: p.price_paise, mrp: p.mrp_paise, baseMinutes: p.base_minutes, details: p.details,
       views: p.product_images.map((v) => ({ side: v.side, src: `/${v.path}` })),
-      sizes: p.product_variants.map(({ sku, size, stock }) => ({ sku, size, stock })),
+      sizes: p.product_variants.map(({ sku, size, stock, held }) => ({ sku, size, stock: Math.max(0, stock - held) })),
     })),
     areas: areas.data!.map((a) => ({ pin: a.pincode, name: a.name, km: Number(a.distance_km) })),
     fees: toFees(settings.data!),

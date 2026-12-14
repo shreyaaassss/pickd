@@ -5,9 +5,12 @@ const rules = {
   SUPABASE_SECRET_KEY: /^sb_secret_\S+$/,
   NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: /^pk_(test|live)_\S+$/,
   CLERK_SECRET_KEY: /^sk_(test|live)_\S+$/,
+  RAZORPAY_KEY_ID: /^rzp_(test|live)_\S+$/,
+  RAZORPAY_KEY_SECRET: /^\S{16,}$/,
+  RAZORPAY_WEBHOOK_SECRET: /^\S{16,}$/,
   GITHUB_TOKEN: /^(github_pat_|ghp_)\S+$/,
 };
-const optional = new Set(["GITHUB_TOKEN"]);
+const optional = new Set(["GITHUB_TOKEN", "RAZORPAY_WEBHOOK_SECRET"]);
 let bad = 0;
 for (const [name, ok] of Object.entries(rules)) {
   const v = process.env[name];

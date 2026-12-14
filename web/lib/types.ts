@@ -17,6 +17,8 @@ export type Coupon = {
 };
 export type Catalogue = { products: Product[]; areas: Area[]; fees: Fees; coupons: Coupon[] };
 export type BagLine = { sku: string; qty: number };
+/** Sizes kept for this shopper while they pay. "until" is a time in this browser's own clock. */
+export type Hold = { until: number; items: BagLine[] };
 export type Address = {
   id: number; name: string; phone: string; line1: string; line2: string; landmark: string | null; pin: string; label: string;
 };
