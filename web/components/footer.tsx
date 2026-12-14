@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { Icon } from "./icon";
 import { Logo } from "./sahil";
 import { useShop } from "./shop-provider";
@@ -25,7 +26,8 @@ export function Footer() {
           <li><TeeLink tab="white">White Tees</TeeLink></li>
         </ul></div>
         <div><h3>Help</h3><ul>
-          <Links items={["Track Order", "Returns & Refunds"]} />
+          <li><Link href="/orders">My Orders</Link></li>
+          <Links items={["Returns & Refunds"]} />
           <li><button type="button" className="foot-link" onClick={() => setLocationOpen(true)}>Delivery Areas</button></li>
           <Links items={["FAQ", "Contact Us"]} />
         </ul></div>

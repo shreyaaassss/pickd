@@ -92,8 +92,9 @@ export function Header() {
           {MENU.map((m) => (
             <Link key={m.label} href={teeHref(m.tab)} onClick={() => { setTab(m.tab, m.label); setDrawer(false); }}>{m.label}</Link>
           ))}
+          <Link href="/orders" onClick={() => setDrawer(false)}>My orders</Link>
         </nav>
-        <div className="drawer-foot"><a href="#">Track order</a><AccountButton className="drawer-link" onOpen={() => setDrawer(false)} /><a href="#">Help</a></div>
+        <div className="drawer-foot"><AccountButton className="drawer-link" onOpen={() => setDrawer(false)} /><a href="#">Help</a></div>
       </aside>
     </>
   );

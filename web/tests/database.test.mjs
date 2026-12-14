@@ -336,3 +336,49 @@ test("shoppers can't mark an order paid, refunded or cancelled", async () => {
     await refuses(/permission denied/, "select cancel_unpaid_orders()");
   }
 });
+
+const review = (user, { slug = "athena", rating = 5, body = "Great print", name = "Asha" } = {}) =>
+  rows("select public.submit_review($1, $2, $3, $4, $5)", [user, slug, rating, body, name]);
+const deliver = async (user) => {
+  const o = await place(user, await shop(user, [["CEL-ATHENA-BLK-M", 1]]), { pay: "cod" });
+  await db.query("update public.orders set status = 'delivered' where id = $1", [o.id]);
+  return o;
+};
+
+test("only someone whose order was delivered can review, and only that tee", async () => {
+  const o = await place(A, await shop(A, [["CEL-ATHENA-BLK-M", 1]]), { pay: "cod" });
+  for (const status of ["placed", "picked_up", "cancelled"]) {
+    await db.query("update public.orders set status = $2 where id = $1", [o.id, status]);
+    await refuses(/NOT_A_BUYER/, "select public.submit_review($1, 'athena', 5, '', 'Asha')", [A]);
+  }
+  await db.query("update public.orders set status = 'delivered' where id = $1", [o.id]);
+  await review(A);
+  await refuses(/NOT_A_BUYER/, "select public.submit_review($1, 'athena', 5, '', 'Bo')", [B]);
+  await refuses(/NOT_A_BUYER/, "select public.submit_review($1, 'renaissance', 5, '', 'Asha')", [A]);
+  for (const bad of [0, 6]) await refuses(/check constraint/, "select public.submit_review($1, 'athena', $2, '', 'Asha')", [A, bad]);
+  await refuses(/check constraint/, "select public.submit_review($1, 'athena', 5, '', '  ')", [A]);
+});
+
+test("a review is public only after approval, and an edit hides it again", async () => {
+  await deliver(A); await review(A, { rating: 4 });
+  const [first] = await rows("select id, size, status, brand_id from public.reviews");
+  assert.equal(first.status, "pending"); assert.equal(first.size, "M"); assert.ok(first.brand_id);
+  const seen = async () => { await as("anon"); const n = (await rows("select id, body, author_name from public.reviews")).length, r = await rows("select average::float, total from public.product_ratings where slug = 'athena'"); await as("service_role"); return [n, r]; };
+  assert.deepEqual(await seen(), [0, []]);
+  await db.query("update public.reviews set status = 'approved' where id = $1", [first.id]);
+  assert.deepEqual(await seen(), [1, [{ average: 4, total: 1 }]]);
+  await review(A, { body: "  ", rating: 2 });
+  assert.deepEqual(await seen(), [0, []]);
+  const all = await rows("select id, body, rating from public.reviews");
+  assert.equal(all.length, 1); assert.equal(all[0].body, null); assert.notEqual(all[0].id, first.id);
+});
+
+test("shoppers cannot write or approve reviews themselves, or see who wrote one", async () => {
+  await deliver(A); await review(A); await db.exec("update public.reviews set status = 'approved'");
+  for (const role of ["anon", "authenticated"]) {
+    await as(role, role === "authenticated" ? A : null);
+    for (const sql of ["select user_id from public.reviews", "select status from public.reviews", "select * from public.reviews", "update public.reviews set rating = 5",
+      "delete from public.reviews", "insert into public.reviews (user_id, product_id, brand_id, size, rating, author_name) values ('x', 1, 1, 'M', 5, 'x')", "select public.submit_review('user_shopperA', 'athena', 5, '', 'x')"])
+      await refuses(/permission denied/, sql);
+  }
+});

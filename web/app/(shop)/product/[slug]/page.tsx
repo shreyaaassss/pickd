@@ -4,8 +4,10 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ProductCard } from "@/components/product-card";
 import { ProductView } from "@/components/product-view";
+import { ReviewSection } from "@/components/reviews";
 import { TeeLink } from "@/components/tee-link";
 import { getCatalogue } from "@/lib/catalogue";
+import { getReviews } from "@/lib/reviews";
 import { similarTo } from "@/lib/shop";
 
 type Props = PageProps<"/product/[slug]">;
@@ -36,14 +38,16 @@ export default function ProductPage({ params }: Props) {
 async function Product({ params }: Pick<Props, "params">) {
   const { product, products } = await find(params);
   if (!product) notFound();
+  const reviews = await getReviews(product.slug);
   return (
     <>
       <main id="main" className="wrap">
         <nav className="crumbs" aria-label="Breadcrumb">
           <Link href="/">Home</Link><span aria-hidden="true">/</span><TeeLink tab="all">Celestial Store</TeeLink><span aria-hidden="true">/</span><span aria-current="page">{product.name}</span>
         </nav>
-        <ProductView key={product.slug} product={product} />
+        <ProductView key={product.slug} product={product} rating={{ average: reviews.average, total: reviews.total }} />
       </main>
+      <ReviewSection slug={product.slug} name={product.name} reviews={reviews} />
       <section className="section" aria-labelledby="alsoTitle">
         <div className="wrap trend-head"><h2 className="split-title" id="alsoTitle"><span>You may</span> <b>also like</b></h2></div>
         <div className="grid">{similarTo(product, products).slice(0, 4).map((p, i) => <ProductCard key={p.slug} product={p} index={i} />)}</div>

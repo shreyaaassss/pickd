@@ -48,7 +48,11 @@ export function HeaderAccount() {
     <>
       {/* Brand teams only; ordinary shoppers belong to no organization */}
       {!!user?.organizationMemberships.length && <div className="org-slot"><OrganizationSwitcher appearance={appearance} /></div>}
-      <div className="user-slot"><UserButton appearance={appearance} /></div>
+      <div className="user-slot">
+        <UserButton appearance={appearance}>
+          <UserButton.MenuItems><UserButton.Link label="My orders" labelIcon={<Icon name="bag" className="menu-icon" />} href="/orders" /></UserButton.MenuItems>
+        </UserButton>
+      </div>
     </>
   );
 }

@@ -11,6 +11,8 @@
     "test": "node --test tests/*.test.mjs",
     "roles": "node --env-file=.env scripts/roles.mjs",
     "refund": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --conditions=react-server --env-file=.env scripts/refund.mjs",
+    "reviews": "node --env-file=.env scripts/reviews.mjs",
+    "delivered": "node --env-file=.env scripts/delivered.mjs",
     "make-seed": "node scripts/make-seed.mjs"
   },
   "dependencies": {

@@ -17,11 +17,12 @@ const ADVERTISED = ["PICKD10", "FIRST100"];
 
 /**
  * Everything on sale, read with the public key so the database's own access rules apply.
- * Kept for a minute. Open pages get live stock on top of this (lib/use-stock.ts).
+ * The server refreshes it every minute and a browser may keep it for 5. Open pages get live stock
+ * on top of this (lib/use-stock.ts), and placing an order always checks the current price.
  */
 export async function getCatalogue(): Promise<Catalogue> {
   "use cache";
-  cacheLife({ stale: 60, revalidate: 60, expire: 3600 });
+  cacheLife({ stale: 300, revalidate: 60, expire: 3600 }); // under 300, Next.js leaves this out of instant navigations
   cacheTag("catalogue");
 
   const db = publicDb();

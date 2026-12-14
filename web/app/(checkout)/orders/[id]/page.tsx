@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Countdown } from "@/components/countdown";
 import { Icon } from "@/components/icon";
+import { OrderItems, type OrderItem } from "@/components/order-items";
 import { PaymentCheck } from "@/components/payment-check";
 import { getCatalogue } from "@/lib/catalogue";
 import { shopper } from "@/lib/db";
@@ -15,7 +15,7 @@ type Props = PageProps<"/orders/[id]">;
 type OrderRow = {
   order_no: number; status: string; payment_status: string; payment_method: "upi" | "card" | "cod"; total_paise: number; eta_minutes: number; placed_at: string;
   address: { full_name: string; phone: string; line1: string; line2: string; landmark: string | null; pincode: string };
-  order_items: { id: number; sku: string; product_name: string; size: string; quantity: number; unit_price_paise: number }[];
+  order_items: OrderItem[];
 };
 const PAID_BY = { upi: "UPI", card: "Card", cod: "Cash on delivery" };
 
@@ -33,9 +33,8 @@ async function Order({ params }: Pick<Props, "params">) {
   const o = found?.data;
   if (!o) return <div className="placed"><h1>Order not found</h1><p>{me ? "This order belongs to another account, or the link is wrong." : "Sign in with the account you ordered from to see it."}</p><div className="btns"><Link className="btn" href="/">Continue shopping</Link></div></div>;
 
-  const waiting = o.status === "awaiting_payment", cancelled = o.status === "cancelled";
+  const waiting = o.status === "awaiting_payment", cancelled = o.status === "cancelled", delivered = o.status === "delivered";
   const { products } = await getCatalogue();
-  const photo = (sku: string) => products.find((p) => p.sizes.some((s) => s.sku === sku))?.views[0].src;
   return (
     <section className="placed" aria-labelledby="placedTitle">
       {waiting ? (
@@ -48,10 +47,12 @@ async function Order({ params }: Pick<Props, "params">) {
       ) : (
         <>
           <Icon name="check" />
-          <h1 id="placedTitle">Order placed</h1>
-          <p>Order <b>PKD{o.order_no}</b> · {o.payment_status === "paid" ? "paid" : "paying"} by {PAID_BY[o.payment_method]}</p>
-          <p className="line-meta" style={{ justifyContent: "center" }}><Icon name="bolt" />Arriving in</p>
-          <Countdown placedAt={o.placed_at} minutes={o.eta_minutes} />
+          <h1 id="placedTitle">{delivered ? "Delivered" : "Order placed"}</h1>
+          <p>Order <b>PKD{o.order_no}</b> · {delivered || o.payment_status === "paid" ? "paid" : "paying"} by {PAID_BY[o.payment_method]}</p>
+          {delivered ? <p>How is it? Your review helps other shoppers.</p> : <>
+            <p className="line-meta" style={{ justifyContent: "center" }}><Icon name="bolt" />Arriving in</p>
+            <Countdown placedAt={o.placed_at} minutes={o.eta_minutes} />
+          </>}
         </>
       )}
       <div className="box">
@@ -61,12 +62,10 @@ async function Order({ params }: Pick<Props, "params">) {
       </div>
       <div className="box">
         <h2>Items ({o.order_items.reduce((n, i) => n + i.quantity, 0)})</h2>
-        <div className="mini-items">
-          {o.order_items.map((i) => { const src = photo(i.sku); return <div key={i.id} className="mini">{src ? <Image src={src} alt="" width={900} height={1200} sizes="56px" /> : <span />}<div><p>{i.product_name}</p><small>Size {i.size} · Qty {i.quantity}</small></div><b>{inr(i.unit_price_paise * i.quantity)}</b></div>; })}
-        </div>
-        <div className="rows"><div className="total"><span>{o.payment_method === "cod" ? "To pay on delivery" : "Total"}</span><span>{inr(o.total_paise)}</span></div></div>
+        <OrderItems items={o.order_items} products={products} delivered={delivered} />
+        <div className="rows"><div className="total"><span>{o.payment_method === "cod" && !delivered ? "To pay on delivery" : "Total"}</span><span>{inr(o.total_paise)}</span></div></div>
       </div>
-      <div className="btns"><Link className="btn" href="/">Continue shopping</Link></div>
+      <div className="btns"><Link className="btn" href="/">Continue shopping</Link><Link className="btn btn-outline" href="/orders">My orders</Link></div>
     </section>
   );
 }

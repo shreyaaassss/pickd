@@ -10,11 +10,12 @@ import { PinCheck } from "./pin-check";
 import { useShop } from "./shop-provider";
 import { SizeFinder, SizeHint } from "./size-finder";
 import { SizePicker } from "./size-picker";
+import { Stars } from "./stars";
 
 const List = ({ title, items }: { title: string; items?: string[] }) =>
   !!items?.length && <><h3>{title}</h3><ul>{items.map((t) => <li key={t}>{t}</li>)}</ul></>;
 
-export function ProductView({ product }: { product: Product }) {
+export function ProductView({ product, rating }: { product: Product; rating: { average: number; total: number } }) {
   const { live, area, minutes, wishes, toggleWish, addToBag, setSheet, showToast, fees } = useShop();
   const p = live(product);
   const [side, setSide] = useState(p.views[0]?.side);
@@ -49,6 +50,7 @@ export function ProductView({ product }: { product: Product }) {
         <div>
           <p className="pdp-eyebrow">{p.brand}</p>
           <h1 className="pdp-title">{p.name}</h1>
+          {!!rating.total && <a className="pdp-rating" href="#reviews"><Stars rating={rating.average} />{rating.average.toFixed(1)} ({rating.total})<span className="sr-only"> Go to reviews</span></a>}
           <div className="pdp-price">
             <b><span className="sr-only">Price </span>{inr(p.price)}</b>
             <s><span className="sr-only">MRP </span>{inr(p.mrp)}</s>

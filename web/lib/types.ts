@@ -23,3 +23,6 @@ export type Address = {
   id: number; name: string; phone: string; line1: string; line2: string; landmark: string | null; pin: string; label: string;
 };
 export type Tab = "all" | "back" | "front" | "black" | "white";
+export type Review = { id: number; rating: number; body: string | null; name: string; size: string; brand: string; date: string };
+export type Reviews = { average: number; total: number; list: Review[] };
+export type MyReview = { rating: number; body: string; name: string; status: "pending" | "approved" | "rejected" };

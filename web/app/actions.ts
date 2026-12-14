@@ -11,7 +11,7 @@ import type { Checkout, PaymentProof } from "@/lib/razorpay-checkout";
 import { toAddress, toCoupon, toFees } from "@/lib/rows";
 import { MAX_QTY } from "@/lib/shop";
 import { totals } from "@/lib/totals";
-import type { Address, BagLine, Coupon, Payment } from "@/lib/types";
+import type { Address, BagLine, Coupon, MyReview, Payment } from "@/lib/types";
 
 type Result<T> = ({ ok: true } & T) | { ok: false; error: string };
 const SIGNED_OUT = { ok: false, error: "Sign in to continue" } as const;
@@ -273,4 +273,36 @@ export async function checkPayment(orderId: string, proof?: PaymentProof): Promi
     if (now.status !== "awaiting_payment") updateTag("catalogue");
     return { ok: true, waiting: now.status === "awaiting_payment" };
   } catch (e) { return failed("checkPayment", e); }
+}
+
+/** Whether this shopper received the tee, and what they said about it. */
+export async function myReview(slug: string): Promise<Result<{ bought: boolean; mine: MyReview | null }>> {
+  const me = await shopper();
+  if (!me) return SIGNED_OUT;
+  if (typeof slug !== "string" || slug.length > 120) return TRY_AGAIN;
+  try {
+    const [items, review] = await Promise.all([
+      me.db.from("order_items").select("id, orders!inner(status), product_variants!inner(products!inner(slug))").eq("orders.status", "delivered").eq("product_variants.products.slug", slug).limit(1),
+      adminDb().from("reviews").select("rating, body, author_name, status, products!inner(slug)").eq("user_id", me.userId).eq("products.slug", slug).maybeSingle(),
+    ]);
+    if (items.error ?? review.error) throw items.error ?? review.error;
+    const r = review.data;
+    return { ok: true, bought: !!items.data!.length, mine: r && { rating: r.rating, body: r.body ?? "", name: r.author_name, status: r.status } };
+  } catch (e) { return failed("myReview", e); }
+}
+
+/** Sends a review for checking. The database refuses anyone who hasn't received the tee. */
+export async function submitReview(input: { slug: string; rating: number; body: string; name: string }): Promise<Result<object>> {
+  const me = await shopper();
+  if (!me) return SIGNED_OUT;
+  const { slug, rating, body, name } = input ?? {};
+  if (typeof slug !== "string" || typeof body !== "string" || typeof name !== "string") return TRY_AGAIN;
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) return { ok: false, error: "Choose a star rating." };
+  if (!name.trim() || name.trim().length > 40) return { ok: false, error: "Enter the name to show with your review." };
+  if (body.trim().length > 1000) return { ok: false, error: "Keep your review under 1,000 characters." };
+  const { error } = await adminDb().rpc("submit_review", { p_user_id: me.userId, p_slug: slug, p_rating: rating, p_body: body.trim(), p_name: name.trim() });
+  if (error?.message === "NOT_A_BUYER") return { ok: false, error: "You can review this tee once your order has been delivered." };
+  if (error) return failed("submitReview", error);
+  updateTag("reviews"); // an edited review leaves the page until it is checked again
+  return { ok: true };
 }
