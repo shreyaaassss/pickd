@@ -13,6 +13,8 @@ const parse = <T,>(raw: string | null, fallback: T): T => {
   try { return raw === null ? fallback : (JSON.parse(raw) as T); } catch { return fallback; }
 };
 
+export const readLocal = <T,>(key: string, fallback: T) => parse(read(key), fallback);
+
 /** A value saved in this browser. The server, and the first paint, always see the fallback. */
 export function useLocal<T>(key: string, fallback: T) {
   const raw = useSyncExternalStore(subscribe, () => read(key), () => null);

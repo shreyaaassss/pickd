@@ -1,0 +1,194 @@
+"use server";
+/* Everything the browser can ask the server to do. Anyone can call these directly,
+   so each one checks the Clerk session and treats its inputs as untrusted. */
+import { updateTag } from "next/cache";
+import { addressProblems, cleanAddress, type AddressInput } from "@/lib/address";
+import { getCatalogue } from "@/lib/catalogue";
+import { adminDb, shopper } from "@/lib/db";
+import { toAddress, toCoupon, toFees } from "@/lib/rows";
+import { MAX_QTY } from "@/lib/shop";
+import { totals } from "@/lib/totals";
+import type { Address, BagLine, Coupon, Payment } from "@/lib/types";
+
+type Result<T> = ({ ok: true } & T) | { ok: false; error: string };
+const SIGNED_OUT = { ok: false, error: "Sign in to continue" } as const;
+const TRY_AGAIN = { ok: false, error: "Something went wrong. Please try again." } as const;
+
+function failed(what: string, error: unknown) {
+  console.error(`pickd: ${what} failed`, error);
+  return TRY_AGAIN;
+}
+const validLines = (lines: unknown): BagLine[] =>
+  (Array.isArray(lines) ? lines.slice(0, 100) : []).filter((l): l is BagLine =>
+    typeof l?.sku === "string" && l.sku.length <= 80 && Number.isInteger(l.qty) && l.qty >= 0 && l.qty <= MAX_QTY);
+
+type Db = NonNullable<Awaited<ReturnType<typeof shopper>>>["db"];
+async function idsBySku(db: Db, skus: string[]) {
+  const { data, error } = await db.from("product_variants").select("id, sku").in("sku", skus);
+  if (error) throw error;
+  return new Map(data.map((v) => [v.sku as string, v.id as number]));
+}
+
+/** Brings the browser's bag and wishlist into the account, then returns the account's. Safe to repeat. */
+export async function syncAccount(browserBag: BagLine[], browserWishes: string[]): Promise<Result<{ bag: BagLine[]; wishes: string[] }>> {
+  const me = await shopper();
+  if (!me) return SIGNED_OUT;
+  const { db, userId } = me;
+  try {
+    const readBag = async () => {
+      const { data, error } = await db.from("bag_items").select("variant_id, quantity, product_variants(sku)").order("added_at").order("variant_id")
+        .overrideTypes<{ variant_id: number; quantity: number; product_variants: { sku: string } | null }[], { merge: false }>();
+      if (error) throw error;
+      return data;
+    };
+    let rows = await readBag();
+    const lines = validLines(browserBag).filter((l) => l.qty > 0);
+    if (lines.length) {
+      const ids = await idsBySku(db, lines.map((l) => l.sku));
+      const have = new Map(rows.map((r) => [r.variant_id, r.quantity]));
+      // Keep the larger amount rather than adding up, so repeating this never grows the bag
+      const merged = new Map(lines.flatMap((l) => { const id = ids.get(l.sku); return id ? [[id, Math.max(l.qty, have.get(id) ?? 0)] as const] : []; }));
+      if (merged.size) {
+        const { error } = await db.from("bag_items").upsert([...merged].map(([variant_id, quantity]) => ({ user_id: userId, variant_id, quantity })));
+        if (error) throw error;
+        rows = await readBag();
+      }
+    }
+    // Tees taken off sale can't be seen or bought, so they leave the bag
+    const gone = rows.filter((r) => !r.product_variants).map((r) => r.variant_id);
+    if (gone.length) await db.from("bag_items").delete().in("variant_id", gone);
+
+    const slugs = (Array.isArray(browserWishes) ? browserWishes : []).filter((s) => typeof s === "string").slice(0, 200);
+    if (slugs.length) {
+      const { data, error } = await db.from("products").select("id").in("slug", slugs);
+      if (error) throw error;
+      const saved = await db.from("wishlist_items").upsert(data.map((p) => ({ user_id: userId, product_id: p.id })), { ignoreDuplicates: true });
+      if (saved.error) throw saved.error;
+    }
+    const wishes = await db.from("wishlist_items").select("products(slug)").order("added_at")
+      .overrideTypes<{ products: { slug: string } | null }[], { merge: false }>();
+    if (wishes.error) throw wishes.error;
+    return {
+      ok: true,
+      bag: rows.flatMap((r) => (r.product_variants ? [{ sku: r.product_variants.sku, qty: r.quantity }] : [])),
+      wishes: wishes.data.flatMap((w) => (w.products ? [w.products.slug] : [])),
+    };
+  } catch (e) { return failed("syncAccount", e); }
+}
+
+/** Sets bag lines to exact quantities; 0 removes a line. */
+export async function saveBag(changes: BagLine[]): Promise<Result<object>> {
+  const me = await shopper();
+  if (!me) return SIGNED_OUT;
+  const lines = validLines(changes);
+  if (!lines.length) return { ok: true };
+  try {
+    const ids = await idsBySku(me.db, lines.map((l) => l.sku));
+    const rows = lines.flatMap((l) => { const id = ids.get(l.sku); return id ? [{ user_id: me.userId, variant_id: id, quantity: l.qty }] : []; });
+    const keep = rows.filter((r) => r.quantity > 0), drop = rows.filter((r) => !r.quantity).map((r) => r.variant_id);
+    if (keep.length) { const { error } = await me.db.from("bag_items").upsert(keep); if (error) throw error; }
+    if (drop.length) { const { error } = await me.db.from("bag_items").delete().in("variant_id", drop); if (error) throw error; }
+    return { ok: true };
+  } catch (e) { return failed("saveBag", e); }
+}
+
+export async function saveWish(slug: string, on: boolean): Promise<Result<object>> {
+  const me = await shopper();
+  if (!me) return SIGNED_OUT;
+  const { data: product } = await me.db.from("products").select("id").eq("slug", String(slug)).maybeSingle();
+  if (!product) return TRY_AGAIN;
+  const { error } = on
+    ? await me.db.from("wishlist_items").upsert({ user_id: me.userId, product_id: product.id }, { ignoreDuplicates: true })
+    : await me.db.from("wishlist_items").delete().eq("product_id", product.id);
+  return error ? failed("saveWish", error) : { ok: true };
+}
+
+async function activeCoupon(code: string): Promise<Coupon | null> {
+  const { data, error } = await adminDb().from("coupons").select().eq("code", code.trim().toUpperCase()).eq("active", true).maybeSingle();
+  if (error) throw error;
+  return data && toCoupon(data);
+}
+
+export async function findCoupon(code: string): Promise<Result<{ coupon: Coupon }>> {
+  if (typeof code !== "string" || !code.trim()) return { ok: false, error: "Enter a coupon code" };
+  try {
+    const coupon = code.length <= 40 ? await activeCoupon(code) : null;
+    if (!coupon) return { ok: false, error: "That code isn't valid" };
+    const me = coupon.firstOrderOnly ? await shopper() : null;
+    if (me) {
+      const { count, error } = await me.db.from("orders").select("id", { count: "exact", head: true }).neq("status", "cancelled");
+      if (error) throw error;
+      if (count) return { ok: false, error: `${coupon.code} is only for your first order` };
+    }
+    return { ok: true, coupon };
+  } catch (e) { return failed("findCoupon", e); }
+}
+
+export async function getAddresses(): Promise<Result<{ addresses: Address[] }>> {
+  const me = await shopper();
+  if (!me) return SIGNED_OUT;
+  const { data, error } = await me.db.from("addresses").select().order("created_at", { ascending: false }).order("id", { ascending: false });
+  return error ? failed("getAddresses", error) : { ok: true, addresses: data.map(toAddress) };
+}
+
+export async function addAddress(input: AddressInput): Promise<Result<{ address: Address }>> {
+  const me = await shopper();
+  if (!me) return SIGNED_OUT;
+  const a = cleanAddress(input ?? {}), { areas } = await getCatalogue();
+  const bad = addressProblems(a, (pin) => areas.some((x) => x.pin === pin));
+  if (bad.length) return { ok: false, error: bad.map((b) => b[1]).join(". ") + "." };
+  const { data, error } = await me.db.from("addresses").insert({
+    user_id: me.userId, full_name: a.name, phone: a.phone, line1: a.line1, line2: a.line2, landmark: a.landmark || null, pincode: a.pin, label: a.label,
+  }).select().single();
+  return error ? failed("addAddress", error) : { ok: true, address: toAddress(data) };
+}
+
+const ORDER_ERRORS: Record<string, string> = {
+  BAG_EMPTY: "Your bag is empty.",
+  OUT_OF_STOCK: "Something in your bag just sold out or has fewer left. Go back to your bag to update it.",
+  ADDRESS_NOT_SERVED: "We can't deliver to that address. Choose another one.",
+  COUPON_NOT_VALID: "Your coupon can't be used on this order. Remove it in your bag and try again.",
+  PAYMENT_METHOD_UNAVAILABLE: "That payment method isn't available. Choose another one.",
+};
+type OrderInput = { key: string; addressId: number; payment: Payment; coupon: string | null; expectedTotal: number };
+
+/** Places the order for the signed-in shopper's saved bag. No money is taken yet. */
+export async function placeOrder({ key, addressId, payment, coupon, expectedTotal }: OrderInput): Promise<Result<{ orderId: string }>> {
+  const me = await shopper();
+  if (!me) return SIGNED_OUT;
+  if (!/^[0-9a-f-]{36}$/.test(key) || !Number.isInteger(addressId)) return TRY_AGAIN;
+  const admin = adminDb();
+  try {
+    // A retry after a lost connection: the order already went through
+    const before = await admin.from("orders").select("id").eq("user_id", me.userId).eq("idempotency_key", key).maybeSingle();
+    if (before.error) throw before.error;
+    if (before.data) return { ok: true, orderId: before.data.id };
+
+    // Never charge a different amount from the one on the button
+    const [bag, settings, rule] = await Promise.all([
+      admin.from("bag_items").select("quantity, product_variants!inner(products!inner(price_paise, mrp_paise, base_minutes))").eq("user_id", me.userId)
+        .overrideTypes<{ quantity: number; product_variants: { products: { price_paise: number; mrp_paise: number; base_minutes: number } } }[], { merge: false }>(),
+      admin.from("store_settings").select().single(),
+      coupon ? activeCoupon(String(coupon)) : null,
+    ]);
+    if (bag.error ?? settings.error) throw bag.error ?? settings.error;
+    if (!bag.data!.length) return { ok: false, error: ORDER_ERRORS.BAG_EMPTY };
+    const now = totals(bag.data!.map(({ quantity, product_variants: { products: p } }) => ({ price: p.price_paise, mrp: p.mrp_paise, baseMinutes: p.base_minutes, qty: quantity })), rule, toFees(settings.data!), 0, payment);
+    if (now.total !== expectedTotal) {
+      updateTag("catalogue");
+      return { ok: false, error: "Your bag or a price has changed. Check the new total, then place the order again." };
+    }
+
+    const { data, error } = await admin.rpc("place_order", {
+      p_user_id: me.userId, p_address_id: addressId, p_payment_method: payment, p_idempotency_key: key, p_coupon_code: coupon,
+    });
+    if (error) {
+      const known = ORDER_ERRORS[error.message];
+      if (!known) throw error;
+      if (error.message === "OUT_OF_STOCK") updateTag("catalogue");
+      return { ok: false, error: known };
+    }
+    updateTag("catalogue"); // stock just went down
+    return { ok: true, orderId: (data as { id: string }).id };
+  } catch (e) { return failed("placeOrder", e); }
+}

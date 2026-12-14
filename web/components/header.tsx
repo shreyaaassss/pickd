@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { teeHref } from "@/lib/shop";
 import type { Tab } from "@/lib/types";
 import { AccountButton, HeaderAccount } from "./account";
@@ -20,9 +20,18 @@ function Count({ n }: { n: number }) {
   return <span key={n} className={n ? "count bump" : "count"} hidden={!n}>{n}</span>;
 }
 
+function Categories({ home }: { home: boolean }) {
+  const { tab, menu, setTab } = useShop();
+  const isOn = (m: (typeof MENU)[number]) => home && m.tab === tab && (tab !== "all" || m.label === menu);
+  return MENU.map((m) => (
+    <Link key={m.label} href={teeHref(m.tab)} className={isOn(m) ? "active" : undefined} aria-current={isOn(m) || undefined} onClick={() => setTab(m.tab, m.label)}>{m.label}</Link>
+  ));
+}
+/** Underlines the chosen category, on the home page only. */
+const CategoriesHere = () => <Categories home={usePathname() === "/"} />;
+
 export function Header() {
-  const { area, minutes, setLocationOpen, bagCount, wishes, tab, menu, setTab } = useShop();
-  const home = usePathname() === "/";
+  const { area, minutes, setLocationOpen, bagCount, wishes, setTab } = useShop();
   const [drawer, setDrawer] = useState(false);
   const [search, setSearch] = useState(false);
   const menuBtn = useRef<HTMLButtonElement>(null), closeBtn = useRef<HTMLButtonElement>(null);
@@ -41,8 +50,6 @@ export function Header() {
       opener?.focus({ preventScroll: true });
     };
   }, [drawer]);
-
-  const isOn = (m: (typeof MENU)[number]) => home && m.tab === tab && (tab !== "all" || m.label === menu);
 
   return (
     <>
@@ -71,9 +78,7 @@ export function Header() {
           </form>
         </div>
         <nav className="nav" aria-label="Categories">
-          {MENU.map((m) => (
-            <Link key={m.label} href={teeHref(m.tab)} className={isOn(m) ? "active" : undefined} aria-current={isOn(m) || undefined} onClick={() => setTab(m.tab, m.label)}>{m.label}</Link>
-          ))}
+          <Suspense fallback={<Categories home={false} />}><CategoriesHere /></Suspense>
         </nav>
       </header>
 

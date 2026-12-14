@@ -1,6 +1,7 @@
 import "server-only";
-import { createClient } from "@supabase/supabase-js";
 import { cacheLife, cacheTag } from "next/cache";
+import { adminDb, publicDb } from "./db";
+import { toCoupon, toFees } from "./rows";
 import type { Catalogue, Details, Side } from "./types";
 
 type Row = {
@@ -11,6 +12,9 @@ type Row = {
   product_variants: { sku: string; size: string; stock: number; position: number }[];
 };
 
+/** Coupons shown to everyone in the bag. Any other active code works too, but must be typed in. */
+const ADVERTISED = ["PICKD10", "FIRST100"];
+
 /**
  * Everything on sale, read with the public key so the database's own access rules apply.
  * Kept for a minute: the exact stock is checked again when an order is placed.
@@ -20,11 +24,8 @@ export async function getCatalogue(): Promise<Catalogue> {
   cacheLife({ stale: 60, revalidate: 60, expire: 3600 });
   cacheTag("catalogue");
 
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  if (!url || !key) throw new Error("Supabase keys are missing: run npm run check-env");
-  const db = createClient(url, key, { auth: { persistSession: false } });
-
-  const [products, areas, settings] = await Promise.all([
+  const db = publicDb();
+  const [products, areas, settings, coupons] = await Promise.all([
     db.from("products")
       .select("slug, name, colour, print_side, details, price_paise, mrp_paise, base_minutes, brands!inner(name), product_images(side, path, position), product_variants(sku, size, stock, position)")
       .order("id")
@@ -32,9 +33,10 @@ export async function getCatalogue(): Promise<Catalogue> {
       .order("position", { referencedTable: "product_variants" })
       .overrideTypes<Row[], { merge: false }>(),
     db.from("service_areas").select("pincode, name, distance_km").order("distance_km"),
-    db.from("store_settings").select("free_delivery_min_paise").single(),
+    db.from("store_settings").select().single(),
+    adminDb().from("coupons").select().eq("active", true).in("code", ADVERTISED),
   ]);
-  const failed = products.error ?? areas.error ?? settings.error;
+  const failed = products.error ?? areas.error ?? settings.error ?? coupons.error;
   if (failed) throw new Error(`Could not load the catalogue: ${failed.message}`);
 
   return {
@@ -45,6 +47,7 @@ export async function getCatalogue(): Promise<Catalogue> {
       sizes: p.product_variants.map(({ sku, size, stock }) => ({ sku, size, stock })),
     })),
     areas: areas.data!.map((a) => ({ pin: a.pincode, name: a.name, km: Number(a.distance_km) })),
-    freeDeliveryMin: settings.data!.free_delivery_min_paise,
+    fees: toFees(settings.data!),
+    coupons: coupons.data!.map(toCoupon).sort((a, b) => ADVERTISED.indexOf(a.code) - ADVERTISED.indexOf(b.code)),
   };
 }

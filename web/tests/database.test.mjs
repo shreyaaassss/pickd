@@ -146,3 +146,31 @@ test("addresses outside the delivery area are refused", async () => {
   await refuses(/foreign key/, `insert into addresses (full_name, phone, line1, line2, pincode)
     values ('x', '9876543210', 'x', 'x', '560102')`);
 });
+
+test("the total shown in the bag always equals the total the database charges", async () => {
+  const { totals } = await import("../lib/totals.ts");
+  const { toCoupon, toFees } = await import("../lib/rows.ts");
+  const addr = await shop(A, []);
+  await db.exec(`insert into coupons (code, description, percent_off) values ('ODD7', 'test', 7);
+    insert into coupons (code, description, flat_off_paise) values ('BIG', 'test', 500000);
+    update products set price_paise = 12345 where slug = 'gods-plan'`);
+  const fees = toFees((await rows("select * from store_settings"))[0]);
+  const coupons = [null, ...(await rows("select * from coupons")).map(toCoupon)];
+  const all = await rows(`select v.id, p.price_paise price, p.mrp_paise mrp, p.base_minutes "baseMinutes"
+    from product_variants v join products p on p.id = v.product_id order by v.id`);
+  await db.exec("update product_variants set stock = 10000");
+  let seed = 7; const pick = (n) => (seed = (seed * 48271) % 2147483647) % n;
+  let checked = 0;
+  for (let i = 0; i < 150; i++) {
+    await db.query("delete from orders"); await db.query("delete from bag_items");
+    const lines = new Map(Array.from({ length: 1 + pick(4) }, () => [pick(all.length), 1 + pick(5)]));
+    for (const [n, qty] of lines) await db.query("insert into bag_items (user_id, variant_id, quantity) values ($1, $2, $3)", [A, all[n].id, qty]);
+    const coupon = coupons[pick(coupons.length)], pay = ["upi", "card", "cod"][pick(3)];
+    const t = totals([...lines].map(([n, qty]) => ({ ...all[n], qty })), coupon, fees, 6.4, pay);
+    if (t.couponShort) continue;
+    const o = await place(A, addr, { pay, coupon: coupon?.code ?? null });
+    assert.deepEqual([o.total_paise, o.coupon_paise, o.delivery_paise, o.eta_minutes], [t.total, t.coupon, t.delivery, t.eta]);
+    checked++;
+  }
+  assert.ok(checked > 80, `${checked} bags compared`);
+});

@@ -14,7 +14,7 @@ const List = ({ title, items }: { title: string; items?: string[] }) =>
   !!items?.length && <><h3>{title}</h3><ul>{items.map((t) => <li key={t}>{t}</li>)}</ul></>;
 
 export function ProductView({ product: p }: { product: Product }) {
-  const { area, minutes, wishes, toggleWish, addToBag, setSheet, showToast, freeDeliveryMin } = useShop();
+  const { area, minutes, wishes, toggleWish, addToBag, setSheet, showToast, fees } = useShop();
   const [side, setSide] = useState(p.views[0]?.side);
   const [picked, setPicked] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -72,7 +72,7 @@ export function ProductView({ product: p }: { product: Product }) {
         <div>
           <details className="acc" open>
             <summary>Delivery</summary>
-            <div className="acc-body"><PinCheck live action="Check" success={(a) => `Delivery to ${a.name}, ${a.pin} in about ${etaFor(p.baseMinutes, a)} minutes. Free over ${inr(freeDeliveryMin)}.`} /></div>
+            <div className="acc-body"><PinCheck live action="Check" success={(a) => `Delivery to ${a.name}, ${a.pin} in about ${etaFor(p.baseMinutes, a)} minutes. Free over ${inr(fees.freeDeliveryMin)}.`} /></div>
           </details>
           <details className="acc">
             <summary>Description &amp; fit</summary>

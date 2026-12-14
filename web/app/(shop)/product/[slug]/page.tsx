@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { ProductCard } from "@/components/product-card";
 import { ProductView } from "@/components/product-view";
 import { TeeLink } from "@/components/tee-link";
@@ -22,7 +23,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: product.name, description: product.details.intro, openGraph: { images: product.views.slice(0, 1).map((v) => v.src) } };
 }
 
-export default async function ProductPage({ params }: Props) {
+// The address is read inside Suspense so this page can also be rebuilt on the running server
+// when stock or prices change. Reading it outside works at build time, then fails live.
+export default function ProductPage({ params }: Props) {
+  return (
+    <Suspense fallback={<main id="main" className="wrap page-wait" aria-busy="true"><span className="sr-only">Loading…</span></main>}>
+      <Product params={params} />
+    </Suspense>
+  );
+}
+
+async function Product({ params }: Pick<Props, "params">) {
   const { product, products } = await find(params);
   if (!product) notFound();
   return (

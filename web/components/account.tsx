@@ -23,9 +23,9 @@ function useAppearance() {
   };
 }
 
-function useAccount() {
+export function useAccount() {
   const clerk = useClerk();
-  const { isSignedIn, user } = useUser();
+  const { isLoaded, isSignedIn, user } = useUser();
   const { showToast } = useShop();
   const appearance = useAppearance();
   const open = () => {
@@ -33,7 +33,7 @@ function useAccount() {
     if (isSignedIn) return clerk.openUserProfile({ appearance });
     clerk.openSignIn({ appearance, fallbackRedirectUrl: location.href, signUpFallbackRedirectUrl: location.href });
   };
-  return { isSignedIn: !!isSignedIn, user, open, appearance };
+  return { isLoaded, isSignedIn: !!isSignedIn, user, open, appearance, signOut: () => clerk.signOut({ redirectUrl: location.href }) };
 }
 
 export function AccountButton({ className, onOpen }: { className: string; onOpen: () => void }) {

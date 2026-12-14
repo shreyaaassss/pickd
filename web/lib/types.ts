@@ -9,5 +9,15 @@ export type Product = {
   details: Details; views: View[]; sizes: Size[];
 };
 export type Area = { pin: string; name: string; km: number };
-export type Catalogue = { products: Product[]; areas: Area[]; freeDeliveryMin: number };
+export type Payment = "upi" | "card" | "cod";
+export type Fees = { freeDeliveryMin: number; delivery: number; cod: number; codEnabled: boolean };
+export type Coupon = {
+  code: string; description: string; minSubtotal: number;
+  percentOff: number | null; maxOff: number | null; flatOff: number | null; firstOrderOnly: boolean;
+};
+export type Catalogue = { products: Product[]; areas: Area[]; fees: Fees; coupons: Coupon[] };
+export type BagLine = { sku: string; qty: number };
+export type Address = {
+  id: number; name: string; phone: string; line1: string; line2: string; landmark: string | null; pin: string; label: string;
+};
 export type Tab = "all" | "back" | "front" | "black" | "white";

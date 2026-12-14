@@ -3,3 +3,19 @@
 html { --font: var(--font-inter-tight), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 .tee-anchor { display: block; height: 0; }
 .pdp > * { min-width: 0; } /* 320px phones: long size rows no longer push the page 2px wide */
+.icon.pay-icon { width: 18px; height: 18px; margin-right: 6px; vertical-align: -3px; }
+.field.plain { border: 0; margin: 0; padding: 0; }
+.empty h1 { font-size: 22px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+#main:focus { outline: none; }
+.btn[aria-busy="true"] { opacity: .7; cursor: progress; }
+.page-wait { min-height: 90vh; }
+/* The full-width summary button rule also caught the coupon button and squashed its text box */
+.summary .coupon-form .btn { width: auto; min-height: 48px; }
+/* Long emails and controls must not push the bag or checkout wider than a small phone */
+.bag > *, .checkout > *, .line > *, .co-step, .co-step > *, .done-row span { min-width: 0; }
+.bag, .co-step { grid-template-columns: minmax(0, 1fr); }
+.done-row span { overflow-wrap: anywhere; }
+.done-row .icon, .done-row button { flex-shrink: 0; }
+.line-actions { flex-wrap: wrap; column-gap: 20px; row-gap: 0; }
+@media (min-width: 861px) { .bag { grid-template-columns: minmax(0, 1fr) 400px; } }
+@media (min-width: 861px) and (max-width: 1024px) { .bag { grid-template-columns: minmax(0, 1fr) 340px; } }

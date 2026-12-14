@@ -1,5 +1,7 @@
 "use client";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Suspense } from "react";
 import { HUB, etaFor } from "@/lib/shop";
 import { BagSheet } from "./bag-sheet";
 import { Icon } from "./icon";
@@ -7,6 +9,12 @@ import { Modal } from "./modal";
 import { PinCheck } from "./pin-check";
 import { SahilButton } from "./sahil";
 import { useShop } from "./shop-provider";
+
+/** Hidden during checkout, where leaving for the bag makes no sense. */
+function ViewBag({ shown }: { shown: boolean }) {
+  if (/^\/(checkout|orders)/.test(usePathname())) return null;
+  return <Link href="/bag" tabIndex={shown ? 0 : -1}>View bag</Link>;
+}
 
 /** Everything that floats above the page. */
 export function Overlays() {
@@ -22,7 +30,7 @@ export function Overlays() {
         </Modal>
       )}
       <div className={`toast${toast.show ? " show" : ""}`} role="status" aria-live="polite">
-        <Icon name="check" /><span>{toast.text}</span><Link href="/bag" tabIndex={toast.show ? 0 : -1}>View bag</Link>
+        <Icon name="check" /><span>{toast.text}</span><Suspense><ViewBag shown={toast.show} /></Suspense>
       </div>
     </>
   );
