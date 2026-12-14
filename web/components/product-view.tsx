@@ -106,10 +106,10 @@ export function ProductView({ product, rating }: { product: Product; rating: { a
       {guide && (
         <Modal title="Size guide" onClose={() => setGuide(false)}>
           <table className="size-table">
-            <thead><tr>{["Size", "Chest (in)", "Length (in)", "Shoulder (in)"].map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
+            <thead><tr>{["Size", "Chest", "Length", "Shoulder", "Sleeve opening"].map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
             <tbody>{SIZE_CHART.map(([s, ...inches]) => <tr key={s}><th scope="row">{s}</th>{inches.map((n, i) => <td key={i}>{n}</td>)}</tr>)}</tbody>
           </table>
-          <p>Garment measurements. Our tees are oversized — size down for a closer fit.</p>
+          <p>Measurements of the tee in inches, with the chest measured all the way round. It&apos;s an oversized fit: choose your usual size for a relaxed look, or size down for a closer one.</p>
         </Modal>
       )}
     </div>

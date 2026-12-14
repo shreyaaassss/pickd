@@ -1,7 +1,7 @@
 import { matchSize } from "./vendor/size-chart-match/index.ts";
 
-/** Garment measurements in inches: size, chest (all the way round), length, shoulder. */
-export const SIZE_CHART = [["S", 42, 27, 21], ["M", 44, 28, 22], ["L", 46, 29, 23], ["XL", 48, 30, 24], ["XXL", 50, 31, 25]] as const;
+/** Celestial's own chart, in inches: size, chest, length, shoulder, sleeve opening. They measure the chest flat, so it is doubled here to go all the way round. */
+export const SIZE_CHART = [["S", 42, 27.5, 6.5, 6.5], ["M", 44, 28.5, 7, 7], ["L", 46, 29.5, 7.5, 7.5], ["XL", 48, 30.5, 8, 7.75], ["XXL", 50, 31.5, 8.5, 8]] as const;
 
 /** Room between the body and the tee, in inches. 5 is how the tees are cut; 3 is one size down. */
 export const FITS = { closer: { label: "Closer", ease: 3 }, oversized: { label: "Oversized", ease: 5 }, roomy: { label: "Extra roomy", ease: 7 } } as const;
