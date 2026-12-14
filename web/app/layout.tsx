@@ -13,7 +13,11 @@ import "./css/next.css";
 
 const interTight = Inter_Tight({ subsets: ["latin"], variable: "--font-inter-tight" });
 
+// The public address, used in link previews. Vercel fills in its own until there is a domain.
+const host = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.SITE_URL ?? (host ? `https://${host}` : "http://localhost:3000")),
   title: { default: "pickd — Celestial graphic tees, delivered in minutes", template: "%s — pickd" },
   description: "Shop Celestial graphic tees on pickd and get them delivered in 60 minutes across Pune.",
 };

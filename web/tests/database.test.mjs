@@ -174,3 +174,23 @@ test("the total shown in the bag always equals the total the database charges", 
   }
   assert.ok(checked > 80, `${checked} bags compared`);
 });
+
+test("each role can do its own job and nothing more", async () => {
+  const { can } = await import("../lib/roles.ts");
+  const who = {
+    customer: { roles: [], brands: [] }, rider: { roles: ["rider"], brands: [] }, staff: { roles: ["staff"], brands: [] }, admin: { roles: ["admin"], brands: [] },
+    owner: { roles: [], brands: [{ id: 1, role: "owner" }] }, editor: { roles: [], brands: [{ id: 1, role: "editor" }] },
+  };
+  const needs = { admin: "admin", staff: "staff", rider: "rider", brand1: { brand: 1 }, own1: { brand: 1, owner: true }, brand2: { brand: 2 } };
+  const allowed = Object.fromEntries(Object.entries(who).map(([n, a]) => [n, Object.keys(needs).filter((k) => can(a, needs[k])).join(" ")]));
+  assert.deepEqual(allowed, {
+    customer: "", rider: "rider", staff: "staff brand1 brand2", admin: "admin staff rider brand1 own1 brand2", owner: "brand1 own1", editor: "brand1",
+  });
+});
+
+test("nobody can give themselves a role or a brand", async () => {
+  await as("authenticated", A);
+  await refuses(/permission denied/, "insert into user_roles (user_id, role) values ($1, 'admin')", [A]);
+  await refuses(/permission denied/, "insert into brand_members (brand_id, user_id, role) values (1, $1, 'owner')", [A]);
+  await refuses(/permission denied/, "update brands set status = 'active'");
+});
