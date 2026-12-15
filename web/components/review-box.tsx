@@ -21,6 +21,8 @@ export function ReviewBox({ slug, name }: { slug: string; name: string }) {
   const [open, setOpen] = useState(false);
   const { showToast } = useShop();
   const userId = isSignedIn ? user.id : null;
+  // The reviews arrive after the page opens, so a link to #reviews from another page can't scroll to them by itself
+  useEffect(() => { if (location.hash === "#reviews") document.getElementById("reviews")?.scrollIntoView(); }, []);
   useEffect(() => {
     if (!userId) return;
     let gone = false;

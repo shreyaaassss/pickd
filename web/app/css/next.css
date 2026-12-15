@@ -44,6 +44,7 @@ html { --font: var(--font-inter-tight), system-ui, -apple-system, "Segoe UI", Ro
 .review-by b { color: var(--c-fg); }
 .brand-tag { display: inline-block; margin-right: 6px; padding: 1px 8px; border: 1px solid var(--c-line); color: var(--c-fg); font-weight: 600; }
 .review-link { display: inline-flex; align-items: center; min-height: 44px; }
+.mini .review-link { display: flex; width: fit-content; }
 .field textarea { width: 100%; padding: 12px 14px; border: 1px solid var(--c-line); border-radius: 0; background: var(--c-bg); color: inherit; font: inherit; font-size: 16px; resize: vertical; }
 .field textarea:focus { outline: 2px solid var(--c-strong); outline-offset: -1px; }
 .star-pick { display: flex; align-items: center; }
@@ -63,3 +64,6 @@ html { --font: var(--font-inter-tight), system-ui, -apple-system, "Segoe UI", Ro
 
 /* Five columns have to fit the smallest phones */
 @media (max-width: 400px) { .size-table { font-size: 12px; } .size-table th, .size-table td { padding: 10px 4px; } }
+
+/* The Sahil button floats over the menu's footer links, so it steps aside while the menu is open */
+body:has(.drawer:not([hidden])) .sahil-toggle { visibility: hidden; }
