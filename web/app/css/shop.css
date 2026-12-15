@@ -1,6 +1,5 @@
 /* =========================================================
    pickd — shopping flow: product page, bag, checkout, panels
-   Colours come from --c-* so the Sahil palette can swap them.
    ========================================================= */
 :root {
   --c-bg: #fff; --c-fg: var(--ink); --c-panel: var(--grey); --c-line: var(--line);
@@ -245,18 +244,6 @@ dialog.modal::backdrop { background: rgba(0,0,0,.45); }
 }
 @media (prefers-reduced-motion: reduce) { .sheet { animation: none; } }
 
-/* ---------- Sahil palette ---------- */
-.theme-sahil {
-  --c-bg: #000; --c-fg: #fff; --c-panel: #111; --c-line: #fff; --c-strong: #fff; --c-muted: #C9C9C9;
-  --c-ok: #6BE39A; --c-err: #FF7AA8;
-}
-.theme-sahil .co-header, .theme-sahil .sheet { background: #000; }
-.theme-sahil .steps li.now span { background: var(--s-pink-btn); border-color: var(--s-pink-btn); color: #fff; }
-.theme-sahil .pdp-price b { color: #fff; }
-.theme-sahil .size[aria-pressed="true"], .theme-sahil .chip input:checked + span, .theme-sahil .opt:has(input:checked) { border-color: var(--s-pink); }
-.theme-sahil .opt input { accent-color: var(--s-pink); }
-.theme-sahil .select { background-color: #000; }
-.theme-sahil .wish-big[aria-pressed="true"] .icon { fill: var(--s-pink); stroke: var(--s-pink); }
 .steps[hidden], .toast a[hidden] { display: none; }
 .placed .rows .total { border-top: 0; padding-top: 0; }
 .co-header .logo { grid-area: auto; justify-self: center; }
@@ -280,7 +267,6 @@ dialog.modal::backdrop { background: rgba(0,0,0,.45); }
 .flip:focus-visible { opacity: 1; }
 .flip::before { content: "↻"; margin-right: 6px; font-size: 14px; letter-spacing: 0; }
 @media (hover: none) { .flip { opacity: 1; } }
-.theme-sahil .flip { background: rgba(0,0,0,.85); color: #fff; box-shadow: inset 0 0 0 1px #fff; }
 @media (prefers-reduced-motion: reduce) { .product-media .alt-view { transition: none; } }
 
 /* Product page gallery */

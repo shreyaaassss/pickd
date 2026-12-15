@@ -7,7 +7,6 @@ import { BagSheet } from "./bag-sheet";
 import { Icon } from "./icon";
 import { Modal } from "./modal";
 import { PinCheck } from "./pin-check";
-import { SahilButton } from "./sahil";
 import { useShop } from "./shop-provider";
 
 /** Hidden during checkout, where leaving for the bag makes no sense. */
@@ -21,7 +20,6 @@ export function Overlays() {
   const { toast, areas, locationOpen, setLocationOpen } = useShop();
   return (
     <>
-      <SahilButton />
       <BagSheet />
       {locationOpen && (
         <Modal title="Delivery pincode" onClose={() => setLocationOpen(false)}>

@@ -6,7 +6,7 @@ import { teeHref } from "@/lib/shop";
 import type { Tab } from "@/lib/types";
 import { AccountButton, HeaderAccount } from "./account";
 import { Icon } from "./icon";
-import { Logo } from "./sahil";
+import { Logo } from "./logo";
 import { useShop } from "./shop-provider";
 
 const MENU: { label: string; tab: Tab }[] = [

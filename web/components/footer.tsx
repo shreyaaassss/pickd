@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { Icon } from "./icon";
-import { Logo } from "./sahil";
+import { Logo } from "./logo";
 import { useShop } from "./shop-provider";
 import { TeeLink } from "./tee-link";
 

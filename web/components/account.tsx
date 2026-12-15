@@ -2,12 +2,10 @@
 import { OrganizationSwitcher, UserButton, useClerk, useUser } from "@clerk/nextjs";
 import { useEffect } from "react";
 import { Icon } from "./icon";
-import { useSahil } from "./sahil";
 import { useShop } from "./shop-provider";
 
 /** Clerk's windows styled like pickd: square corners, Inter Tight, 44-48px tap targets. */
 function useAppearance() {
-  const [sahil] = useSahil();
   const link = { display: "inline-flex", alignItems: "center", minHeight: "24px" };
   const shared = { borderRadius: "0", fontFamily: "var(--font)" };
   return {
@@ -17,9 +15,7 @@ function useAppearance() {
       formFieldInputShowPasswordButton: { minWidth: "44px", minHeight: "44px" },
       footerActionLink: link, formFieldAction: link,
     },
-    variables: sahil
-      ? { ...shared, colorPrimary: "#ff4fa3", colorBackground: "#0b0b0b", colorForeground: "#ffffff", colorInput: "#141414", colorInputForeground: "#ffffff" }
-      : { ...shared, colorPrimary: "#111111", colorForeground: "#111111" },
+    variables: { ...shared, colorPrimary: "#111111", colorForeground: "#111111" },
   };
 }
 
