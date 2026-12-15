@@ -48,8 +48,8 @@ async function shop(user, items, pin = "411038") {
   return (await rows(`insert into public.addresses (user_id, full_name, phone, line1, line2, pincode)
     values ($1, 'Test Shopper', '9876543210', 'Flat 1', 'Main Road', $2) returning id`, [user, pin]))[0].id;
 }
-const place = (user, addr, { pay = "upi", coupon = null, key = randomUUID() } = {}) =>
-  rows("select * from public.place_order($1, $2, $3, $4, $5)", [user, addr, pay, key, coupon]).then((r) => r[0]);
+const place = (user, addr, { pay = "upi", coupon = null, key = randomUUID(), credits = false } = {}) =>
+  rows("select * from public.place_order($1, $2, $3, $4, $5, $6)", [user, addr, pay, key, coupon, credits]).then((r) => r[0]);
 
 test("the whole demo catalogue is loaded and every photo exists", async () => {
   const [c] = await rows(`select (select count(*)::int from products) p, (select count(*)::int from product_variants) v,
@@ -150,7 +150,7 @@ test("addresses outside the delivery area are refused", async () => {
 });
 
 test("the total shown in the bag always equals the total the database charges", async () => {
-  const { totals } = await import("../lib/totals.ts");
+  const { totals, withCredits } = await import("../lib/totals.ts");
   const { toCoupon, toFees } = await import("../lib/rows.ts");
   const addr = await shop(A, []);
   await db.exec(`insert into coupons (code, description, percent_off) values ('ODD7', 'test', 7);
@@ -164,14 +164,19 @@ test("the total shown in the bag always equals the total the database charges", 
   let seed = 7; const pick = (n) => (seed = (seed * 48271) % 2147483647) % n;
   let checked = 0;
   for (let i = 0; i < 150; i++) {
+    await db.query("delete from wallet_entries"); await db.query("delete from wallets");
     await db.query("delete from orders"); await db.query("delete from bag_items");
     const lines = new Map(Array.from({ length: 1 + pick(4) }, () => [pick(all.length), 1 + pick(5)]));
     for (const [n, qty] of lines) await db.query("insert into bag_items (user_id, variant_id, quantity) values ($1, $2, $3)", [A, all[n].id, qty]);
     const coupon = coupons[pick(coupons.length)], pay = ["upi", "card", "cod"][pick(3)];
     const t = totals([...lines].map(([n, qty]) => ({ ...all[n], qty })), coupon, fees, 6.4, pay);
     if (t.couponShort) continue;
-    const o = await place(A, addr, { pay, coupon: coupon?.code ?? null });
-    assert.deepEqual([o.total_paise, o.coupon_paise, o.delivery_paise, o.eta_minutes], [t.total, t.coupon, t.delivery, t.eta]);
+    // Sometimes with credits: none, a little, or more than enough
+    const balance = [0, 0, 5000, 100000, 2000000][pick(5)], credits = balance > 0 && pick(4) > 0;
+    if (balance) await db.query("insert into wallets (user_id, balance_paise) values ($1, $2)", [A, balance]);
+    const c = withCredits(t, credits ? balance : 0);
+    const o = await place(A, addr, { pay, coupon: coupon?.code ?? null, credits });
+    assert.deepEqual([o.total_paise, o.credits_paise, o.coupon_paise, o.delivery_paise, o.eta_minutes], [c.total, c.credits, t.coupon, t.delivery, t.eta]);
     checked++;
   }
   assert.ok(checked > 80, `${checked} bags compared`);
@@ -381,4 +386,85 @@ test("shoppers cannot write or approve reviews themselves, or see who wrote one"
       "delete from public.reviews", "insert into public.reviews (user_id, product_id, brand_id, size, rating, author_name) values ('x', 1, 1, 'M', 5, 'x')", "select public.submit_review('user_shopperA', 'athena', 5, '', 'x')"])
       await refuses(/permission denied/, sql);
   }
+});
+
+// ---------- pickd credits ----------
+const give = (user, paise, note = "Sorry for the wait") =>
+  rows("select give_credits($1, $2, $3, 'user_staff') b", [user, paise, note]).then((r) => r[0].b);
+const balanceOf = (user) => rows("select balance_paise b from wallets where user_id = $1", [user]).then((r) => r[0]?.b ?? 0);
+const entriesOf = (user) => rows("select amount_paise, balance_after_paise, kind from wallet_entries where user_id = $1 order by id", [user])
+  .then((r) => r.map((e) => [e.kind, e.amount_paise, e.balance_after_paise]));
+
+test("credits pay part of an order, and only the rest is paid online", async () => {
+  await give(A, 30000);
+  const a = await shop(A, [[ATHENA, 1]]), o = await place(A, a, { pay: "card", credits: true });
+  assert.deepEqual([o.status, o.payment_method, o.credits_paise], ["awaiting_payment", "card", 30000]);
+  assert.equal(await balanceOf(A), 0);
+  await refuses(/WRONG_PAYMENT/, "select confirm_payment($1, 'pay_x', $2, 'upi')", [o.id, o.total_paise]);
+  const paid = await pay(o, undefined, o.total_paise - 30000);
+  assert.deepEqual([paid.status, paid.payment_status], ["placed", "paid"]);
+  assert.deepEqual(await entriesOf(A), [["given", 30000, 30000], ["spent", -30000, 0]]);
+});
+
+test("credits that cover the whole order place it at once, with no cash fee", async () => {
+  await give(A, 500000);
+  const a = await shop(A, [[ATHENA, 1]]), o = await place(A, a, { pay: "cod", credits: true });
+  assert.deepEqual([o.status, o.payment_method, o.payment_status, o.cod_paise, o.credits_paise], ["placed", "credits", "paid", 0, o.total_paise]);
+  assert.ok(o.paid_at && !o.pay_by);
+  assert.deepEqual(await bagOf(A), []);
+  assert.equal(await balanceOf(A), 500000 - o.total_paise);
+});
+
+test("credits are only used when asked, and an empty balance changes nothing", async () => {
+  await give(A, 30000);
+  const a = await shop(A, [[ATHENA, 1]]), o = await place(A, a, { pay: "cod" });
+  assert.deepEqual([o.credits_paise, o.payment_method], [0, "cod"]);
+  assert.equal(await balanceOf(A), 30000);
+  const b = await shop(B, [[HORSES, 1]]), p = await place(B, b, { pay: "upi", credits: true });
+  assert.deepEqual([p.credits_paise, p.status], [0, "awaiting_payment"]);
+});
+
+test("cancelling gives the credits back, and an order paid only with credits owes nothing more", async () => {
+  await give(A, 500000);
+  const a = await shop(A, [[ATHENA, 1]]), o = await place(A, a, { pay: "upi", credits: true });
+  assert.equal(await db.query("select close_orders(array[$1::uuid], array['placed'], 'x')", [o.id]).then(() => balanceOf(A)), 500000);
+  assert.deepEqual((await rows("select status, payment_status from orders where id = $1", [o.id]))[0], { status: "cancelled", payment_status: "refunded" });
+  assert.deepEqual((await entriesOf(A)).map((e) => e[0]), ["given", "spent", "returned"]);
+  // Cancelling twice returns nothing twice
+  await db.query("select close_orders(array[$1::uuid], array['placed', 'cancelled'], 'x')", [o.id]);
+  assert.equal((await entriesOf(A)).length, 3);
+});
+
+test("credits come back when an online payment is never finished", async () => {
+  await give(A, 30000);
+  const a = await shop(A, [[ATHENA, 1]]), o = await place(A, a, { credits: true });
+  await db.query("update orders set pay_by = now() - interval '1 minute' where id = $1", [o.id]);
+  await db.query("select cancel_unpaid_orders()");
+  assert.equal(await balanceOf(A), 30000);
+  assert.equal((await orderNow(o)).payment_status, "failed");
+});
+
+test("credits can't go below zero, and bad gifts are refused", async () => {
+  for (const [paise, note] of [[0, "Thanks"], [50, "Thanks"], [500001, "Thanks"], [1000, ""], [1000, "  "]])
+    await refuses(/CREDITS_NOT_VALID/, "select give_credits($1, $2, $3, 'user_staff')", [A, paise, note]);
+  await refuses(/CREDITS_NOT_VALID/, "select give_credits('', 1000, 'Thanks', 'user_staff')");
+  await give(A, 1000);
+  await refuses(/NOT_ENOUGH_CREDITS/, "select move_credits($1, -1001, 'spent', 'x', null, null)", [A]);
+  await refuses(/balance_paise_check|violates check/, "update wallets set balance_paise = -1 where user_id = $1", [A]);
+  assert.equal(await balanceOf(A), 1000);
+});
+
+test("shoppers see only their own credits and can't give, move or change any", async () => {
+  await give(A, 1000); await give(B, 2000);
+  await as("authenticated", A);
+  assert.deepEqual(await rows("select user_id, balance_paise from wallets"), [{ user_id: A, balance_paise: 1000 }]);
+  assert.deepEqual((await rows("select user_id from wallet_entries")).map((r) => r.user_id), [A]);
+  await refuses(/permission denied/, "update wallets set balance_paise = 999999");
+  await refuses(/permission denied/, "insert into wallet_entries (user_id, amount_paise, balance_after_paise, kind, note) values ($1, 5, 5, 'given', 'x')", [A]);
+  await refuses(/permission denied/, "select give_credits($1, 1000, 'Free money', $1)", [A]);
+  await refuses(/permission denied/, "select move_credits($1, 1000, 'given', 'x', null, null)", [A]);
+  await refuses(/permission denied/, "select place_order($1, 1, 'upi', $2, null, true)", [A, randomUUID()]);
+  await as("anon");
+  await refuses(/permission denied/, "select * from wallets");
+  await refuses(/permission denied/, "select * from wallet_entries");
 });

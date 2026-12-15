@@ -10,9 +10,9 @@ import { inr } from "@/lib/shop";
 
 export const metadata: Metadata = { title: "My orders", robots: { index: false } };
 
-type Row = { id: string; order_no: number; status: string; payment_status: string; total_paise: number; placed_at: string; order_items: OrderItem[] };
+type Row = { id: string; order_no: number; status: string; payment_status: string; payment_method: string; total_paise: number; placed_at: string; order_items: OrderItem[] };
 const STATUS: Record<string, string> = { awaiting_payment: "Waiting for payment", placed: "Order placed", packed: "Packed", picked_up: "On the way", delivered: "Delivered" };
-const statusOf = (o: Row) => STATUS[o.status] ?? `Cancelled${o.payment_status === "refunded" ? " · refunded" : o.payment_status === "paid" ? " · refund being arranged" : ""}`;
+const statusOf = (o: Row) => STATUS[o.status] ?? `Cancelled${o.payment_method === "credits" ? " · credits returned" : o.payment_status === "refunded" ? " · refunded" : o.payment_status === "paid" ? " · refund being arranged" : ""}`;
 const day = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
 
 export default function OrdersPage() {
@@ -29,7 +29,7 @@ async function Orders() {
   if (!me) return <div className="empty"><Icon name="bag" /><h2>Sign in to see your orders</h2><p>Use the account you ordered from.</p><div className="btns"><SignInButton /></div></div>;
   // The database only returns this shopper's own orders. Payments that were never finished are left out.
   const { data, error } = await me.db.from("orders")
-    .select("id, order_no, status, payment_status, total_paise, placed_at, order_items(id, sku, product_name, size, quantity, unit_price_paise)")
+    .select("id, order_no, status, payment_status, payment_method, total_paise, placed_at, order_items(id, sku, product_name, size, quantity, unit_price_paise)")
     .or("status.neq.cancelled,payment_status.neq.failed").order("placed_at", { ascending: false }).limit(50).overrideTypes<Row[], { merge: false }>();
   if (error) throw new Error(`Could not load the orders: ${error.message}`);
   if (!data.length) return <div className="empty"><Icon name="bag" /><h2>No orders yet</h2><p>Your orders will appear here once you place one.</p><div className="btns"><Link className="btn" href="/">Start shopping</Link></div></div>;

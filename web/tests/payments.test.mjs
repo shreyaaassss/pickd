@@ -70,3 +70,11 @@ test("only messages signed with the right secret are accepted", () => {
   for (const bad of [sign("order_1|p2", "secret"), sign("order_1|p1", "x"), "", null, undefined, {}]) assert.equal(checkoutSignatureOk("order_1", "p1", bad), false);
   assert.ok(webhookSignatureOk("{}", sign("{}", "hook"), "hook")); assert.equal(webhookSignatureOk("{} ", sign("{}", "hook"), "hook"), false);
 });
+test("with pickd credits, only the rest is expected online, and paying the full total is refused", async () => {
+  row.credits_paise = 30000;
+  pays("p1", "authorized");
+  assert.deepEqual(await result(), ["awaiting_payment", "pending", ""], "₹1,299 is too much when ₹300 came from credits");
+  assert.equal(payments[0].status, "authorized", "never taken");
+  pays("p2", "authorized", { amount: 99900 });
+  assert.deepEqual(await result(), ["placed", "paid", ""]);
+});

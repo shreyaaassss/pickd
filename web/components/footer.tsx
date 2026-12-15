@@ -27,6 +27,7 @@ export function Footer() {
         </ul></div>
         <div><h3>Help</h3><ul>
           <li><Link href="/orders">My Orders</Link></li>
+          <li><Link href="/credits">pickd Credits</Link></li>
           <Links items={["Returns & Refunds"]} />
           <li><button type="button" className="foot-link" onClick={() => setLocationOpen(true)}>Delivery Areas</button></li>
           <Links items={["FAQ", "Contact Us"]} />

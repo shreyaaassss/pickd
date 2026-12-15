@@ -4,12 +4,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useUser } from "@clerk/nextjs";
-import { checkPayment, getAddresses, holdStock, placeOrder } from "@/app/actions";
+import { checkPayment, getAddresses, getCredits, holdStock, placeOrder } from "@/app/actions";
 import { loadRazorpay, openRazorpay } from "@/lib/razorpay-checkout";
 import { addressLine, fmtPhone, inr, newKey } from "@/lib/shop";
 import type { Address, Payment } from "@/lib/types";
 import { startHold } from "@/lib/use-bag";
 import { useLocal } from "@/lib/use-local";
+import { withCredits } from "@/lib/totals";
 import { useTotals } from "@/lib/use-totals";
 import { useAccount } from "./account";
 import { AddressForm } from "./address-form";
@@ -37,7 +38,18 @@ export function CheckoutView() {
   const [attempt, setAttempt] = useState(0);
   const [pickedId, setPickedId] = useLocal<number | null>("pickd-address", null);
   const [payment, setPayment] = useLocal<Payment>("pickd-pay", "upi");
+  const [wallet, setWallet] = useState<{ userId: string; balance: number } | null>(null);
+  const [useCredits, setUseCredits] = useState(true);
   const userId = user?.id;
+
+  // pickd credits: if they can't be loaded, checkout simply goes on without them
+  useEffect(() => {
+    if (!userId) return;
+    let stale = false;
+    getCredits().catch(() => null).then((r) => { if (!stale && r?.ok) setWallet({ userId, balance: r.balance }); });
+    return () => { stale = true; };
+  }, [userId, attempt]);
+  const balance = wallet && wallet.userId === userId ? wallet.balance : 0;
 
   useEffect(() => {
     if (!userId) return;
@@ -92,11 +104,12 @@ export function CheckoutView() {
           ) : failed ? (
             <section className="co-step"><Title>Checkout didn&apos;t load</Title><p className="lead">Check your connection and try again. Your bag is saved.</p><button className="btn" onClick={() => { if (bagFailed) reloadBag(); setAttempt(attempt + 1); }}>Try again</button></section>
           ) : !bagReady || !addresses ? loading("Loading your details…")
-          : step === "payment" && address ? <PaymentStep address={address} payment={payment} setPayment={setPayment} onPlaced={() => setPaying(false)} />
+          : step === "payment" && address ? <PaymentStep address={address} payment={payment} setPayment={setPayment} onPlaced={() => setPaying(false)}
+              balance={balance} useCredits={useCredits} setUseCredits={setUseCredits} />
           : <AddressStep addresses={addresses} picked={address} onPick={setPickedId} onNext={() => setPaying(true)}
               onAdded={(a) => { setBook({ userId: userId!, list: [a, ...addresses] }); setPickedId(a.id); setPaying(true); }} />}
         </div>
-        <Summary payment={step === "payment" ? payment : null} address={step === "login" ? undefined : address} />
+        <Summary payment={step === "payment" ? payment : null} address={step === "login" ? undefined : address} credits={step === "payment" && useCredits ? balance : 0} />
       </div>
     </>
   );
@@ -162,7 +175,11 @@ function HoldStatus({ holdAgain, short }: { holdAgain: () => void; short: string
   return <div className="hold-over" role="status"><p>Your hold has ended. You can still order while stock lasts.</p><button type="button" className="text-link" onClick={holdAgain}>Hold again</button></div>;
 }
 
-function PaymentStep({ address, payment: wanted, setPayment, onPlaced }: { address: Address; payment: Payment; setPayment: (p: Payment) => void; onPlaced: () => void }) {
+type PaymentProps = {
+  address: Address; payment: Payment; setPayment: (p: Payment) => void; onPlaced: () => void;
+  balance: number; useCredits: boolean; setUseCredits: (on: boolean) => void;
+};
+function PaymentStep({ address, payment: wanted, setPayment, onPlaced, balance, useCredits, setUseCredits }: PaymentProps) {
   const { fees, coupon, bagOrdered, reloadBag } = useShop();
   const { user } = useUser();
   const router = useRouter();
@@ -171,6 +188,7 @@ function PaymentStep({ address, payment: wanted, setPayment, onPlaced }: { addre
   const { short, holdAgain } = useHold(onPaid);
   const payment = wanted === "cod" && !fees.codEnabled ? "upi" : wanted;
   const t = useTotals(payment);
+  const c = withCredits(t, useCredits ? balance : 0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const key = useRef<string>(null); // the same for every retry of this order, so it can only be placed once
@@ -179,7 +197,7 @@ function PaymentStep({ address, payment: wanted, setPayment, onPlaced }: { addre
     if (busy) return;
     setBusy(true); setError("");
     key.current ??= newKey();
-    const res = await placeOrder({ key: key.current, addressId: address.id, payment, coupon: t.coupon ? coupon!.code : null, expectedTotal: t.total })
+    const res = await placeOrder({ key: key.current, addressId: address.id, payment, coupon: t.coupon ? coupon!.code : null, useCredits: c.credits > 0, expectedToPay: c.toPay })
       .catch(() => ({ ok: false as const, error: "We lost the connection. Tap again: you won't be charged or ordered twice." }));
     if (!res.ok) {
       setBusy(false); setError(res.error); reloadBag();
@@ -200,7 +218,7 @@ function PaymentStep({ address, payment: wanted, setPayment, onPlaced }: { addre
     }
     onPaid(res.orderId);
   };
-  useEffect(() => { if (payment !== "cod") loadRazorpay().catch(() => {}); }, [payment]);
+  useEffect(() => { if (payment !== "cod" && !c.full) loadRazorpay().catch(() => {}); }, [payment, c.full]);
   const option = (value: Payment, icon: string, title: string, text: string) => (
     <label className="opt"><input type="radio" name="pay" checked={payment === value} onChange={() => setPayment(value)} />
       <span><b><Icon name={icon} className="pay-icon" />{title}</b><p>{text}</p></span></label>
@@ -208,23 +226,28 @@ function PaymentStep({ address, payment: wanted, setPayment, onPlaced }: { addre
   return (
     <section className="co-step" aria-labelledby="stepTitle">
       <Title>Choose payment</Title>
-      <fieldset className="pay-list" disabled={busy}><legend className="sr-only">Payment method</legend>
+      {balance > 0 && (
+        <label className="opt credits-opt"><input type="checkbox" checked={useCredits} disabled={busy} onChange={(e) => setUseCredits(e.target.checked)} />
+          <span><b><Icon name="tag" className="pay-icon" />Use pickd credits</b><p>{inr(balance)} available{useCredits ? ` · ${c.full ? "pays for this whole order" : `pays ${inr(c.credits)} of this order`}` : ""}</p></span></label>
+      )}
+      {c.full ? <p className="lead">Your credits pay for this whole order, so there&apos;s nothing else to pay.</p> : <fieldset className="pay-list" disabled={busy}><legend className="sr-only">{c.credits ? "Pay the rest with" : "Payment method"}</legend>
         {option("upi", "phone", "UPI", "Pay with any UPI app")}
         {option("card", "card", "Credit / debit card", "Enter your card in Razorpay's secure window")}
         {fees.codEnabled && option("cod", "cash", "Cash on delivery", `Pay cash or UPI to the rider · ${inr(fees.cod)} handling fee`)}
-      </fieldset>
+      </fieldset>}
       <p className="demo-note">Test checkout: no real money is taken and nothing is shipped.</p>
       {!busy && <HoldStatus holdAgain={holdAgain} short={short} />}
       <p className="field-error" role="alert">{error}</p>
       {short && <Link className="btn btn-outline" href="/bag">Update your bag</Link>}
-      <button className="btn" onClick={place} disabled={busy || !!short} aria-busy={busy}>{busy ? (payment === "cod" ? "Placing your order…" : "Waiting for your payment…") : `${payment === "cod" ? "Place order" : "Pay"} · ${inr(t.total)}`}</button>
+      <button className="btn" onClick={place} disabled={busy || !!short} aria-busy={busy}>{busy ? (payment === "cod" || c.full ? "Placing your order…" : "Waiting for your payment…") : c.full ? "Place order · paid with credits" : `${payment === "cod" ? "Place order" : "Pay"} · ${inr(c.toPay)}`}</button>
     </section>
   );
 }
 
-function Summary({ payment, address }: { payment: Payment | null; address?: Address }) {
+function Summary({ payment, address, credits }: { payment: Payment | null; address?: Address; credits: number }) {
   const { items, bagCount, coupon, findArea, area } = useShop();
   const t = useTotals(payment);
+  const c = withCredits(t, credits);
   // Once an address is chosen, the estimate is for that address
   const km = Math.round((address && findArea(address.pin) ? findArea(address.pin)! : area).km);
   const eta = items.length ? Math.min(59, Math.max(...items.map((i) => i.product.baseMinutes)) + km) : 0;
@@ -236,7 +259,7 @@ function Summary({ payment, address }: { payment: Payment | null; address?: Addr
         <div className="mini-items">
           {items.map((i) => <div key={i.sku} className="mini"><Image src={i.product.views[0].src} alt="" width={900} height={1200} sizes="56px" /><div><p>{i.product.name}</p><small>Size {i.size} · Qty {i.qty}</small></div><b>{inr(i.product.price * i.qty)}</b></div>)}
         </div>
-        <PriceRows t={t} code={coupon?.code} totalLabel="To pay" />
+        <PriceRows t={t} code={coupon?.code} totalLabel="To pay" credits={c} />
         {t.saved > 0 && <p className="save-note">You&apos;re saving {inr(t.saved)}</p>}
       </div>
       <p className="line-meta"><Icon name="bolt" />Arrives in about {eta} min after you order</p>

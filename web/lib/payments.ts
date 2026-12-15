@@ -3,10 +3,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { capture, createRazorpayOrder, paymentsFor, refund } from "./razorpay.ts";
 
 export type PayableOrder = {
-  id: string; status: string; payment_status: string; total_paise: number;
+  id: string; status: string; payment_status: string; total_paise: number; credits_paise?: number;
   razorpay_order_id: string | null; razorpay_payment_id: string | null;
 };
-export const PAYABLE = "id, status, payment_status, total_paise, razorpay_order_id, razorpay_payment_id";
+export const PAYABLE = "id, status, payment_status, total_paise, credits_paise, razorpay_order_id, razorpay_payment_id";
+/** What is paid online: the total, less any pickd credits. */
+export const onlineAmount = (o: Pick<PayableOrder, "total_paise" | "credits_paise">) => o.total_paise - (o.credits_paise ?? 0);
 
 /**
  * Brings an order in line with what Razorpay says really happened. Safe to run at any time, from anywhere:
@@ -17,7 +19,7 @@ export const PAYABLE = "id, status, payment_status, total_paise, razorpay_order_
 export async function settle(db: SupabaseClient, order: PayableOrder): Promise<PayableOrder> {
   if (!order.razorpay_order_id) return order;
   for (let p of await paymentsFor(order.razorpay_order_id)) {
-    const exact = p.currency === "INR" && p.amount === order.total_paise;
+    const exact = p.currency === "INR" && p.amount === onlineAmount(order);
     if (p.status === "authorized" && exact && order.status === "awaiting_payment") p = await capture(p);
     if (p.status === "captured" && exact && !order.razorpay_payment_id) {
       const { data, error } = await db.rpc("confirm_payment", { p_order_id: order.id, p_payment_id: p.id, p_amount_paise: p.amount, p_method: p.method });
@@ -54,7 +56,7 @@ export async function closeUnpaidOrder(db: SupabaseClient, userId: string): Prom
 /** The Razorpay order to pay. Made once for each of our orders. */
 export async function razorpayOrderFor(db: SupabaseClient, order: PayableOrder): Promise<string> {
   if (order.razorpay_order_id) return order.razorpay_order_id;
-  const { id } = await createRazorpayOrder(order.total_paise, order.id);
+  const { id } = await createRazorpayOrder(onlineAmount(order), order.id);
   const { data, error } = await db.from("orders").update({ razorpay_order_id: id }).eq("id", order.id).eq("status", "awaiting_payment").is("razorpay_order_id", null).select("id");
   if (error) throw error;
   if (!data.length) throw new Error("The order changed while its payment was being set up");

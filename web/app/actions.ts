@@ -5,12 +5,12 @@ import { updateTag } from "next/cache";
 import { addressProblems, cleanAddress, type AddressInput } from "@/lib/address";
 import { getCatalogue } from "@/lib/catalogue";
 import { adminDb, shopper } from "@/lib/db";
-import { PAYABLE, closeUnpaidOrder, razorpayOrderFor, settle, type PayableOrder } from "@/lib/payments";
+import { PAYABLE, closeUnpaidOrder, onlineAmount, razorpayOrderFor, settle, type PayableOrder } from "@/lib/payments";
 import { checkoutSignatureOk, razorpayKeyId } from "@/lib/razorpay";
 import type { Checkout, PaymentProof } from "@/lib/razorpay-checkout";
 import { toAddress, toCoupon, toFees } from "@/lib/rows";
 import { MAX_QTY } from "@/lib/shop";
-import { totals } from "@/lib/totals";
+import { totals, withCredits } from "@/lib/totals";
 import type { Address, BagLine, Coupon, MyReview, Payment } from "@/lib/types";
 
 type Result<T> = ({ ok: true } & T) | { ok: false; error: string };
@@ -195,7 +195,8 @@ export async function releaseHold(): Promise<Result<object>> {
   } catch (e) { return failed("releaseHold", e); }
 }
 
-type OrderInput = { key: string; addressId: number; payment: Payment; coupon: string | null; expectedTotal: number };
+/** expectedToPay: what the button said, after any pickd credits. Nothing different is ever charged. */
+type OrderInput = { key: string; addressId: number; payment: Payment; coupon: string | null; useCredits: boolean; expectedToPay: number };
 
 type Placed = { orderId: string; checkout?: Checkout };
 type ToPay = PayableOrder & { payment_method: Payment; address: { full_name: string; phone: string } };
@@ -206,14 +207,14 @@ async function placed(order: ToPay): Promise<{ ok: true } & Placed> {
   return {
     ok: true, orderId: order.id,
     checkout: {
-      key: razorpayKeyId(), razorpayOrderId: await razorpayOrderFor(adminDb(), order), amount: order.total_paise,
+      key: razorpayKeyId(), razorpayOrderId: await razorpayOrderFor(adminDb(), order), amount: onlineAmount(order),
       method: order.payment_method, name: order.address.full_name, phone: order.address.phone,
     },
   };
 }
 
 /** Places the order for the signed-in shopper's saved bag. Online orders wait for their payment. */
-export async function placeOrder({ key, addressId, payment, coupon, expectedTotal }: OrderInput): Promise<Result<Placed> | { ok: false; error: string; restart: true }> {
+export async function placeOrder({ key, addressId, payment, coupon, useCredits, expectedToPay }: OrderInput): Promise<Result<Placed> | { ok: false; error: string; restart: true }> {
   const me = await shopper();
   if (!me) return SIGNED_OUT;
   if (!/^[0-9a-f-]{36}$/.test(key) || !Number.isInteger(addressId)) return TRY_AGAIN;
@@ -229,22 +230,24 @@ export async function placeOrder({ key, addressId, payment, coupon, expectedTota
     if (paid) return { ok: true, orderId: paid };
 
     // Never charge a different amount from the one on the button
-    const [bag, settings, rule] = await Promise.all([
+    const [bag, settings, rule, wallet] = await Promise.all([
       admin.from("bag_items").select("quantity, product_variants!inner(products!inner(price_paise, mrp_paise, base_minutes))").eq("user_id", me.userId)
         .overrideTypes<{ quantity: number; product_variants: { products: { price_paise: number; mrp_paise: number; base_minutes: number } } }[], { merge: false }>(),
       admin.from("store_settings").select().single(),
       coupon ? activeCoupon(String(coupon)) : null,
+      useCredits ? admin.from("wallets").select("balance_paise").eq("user_id", me.userId).maybeSingle() : null,
     ]);
-    if (bag.error ?? settings.error) throw bag.error ?? settings.error;
+    if (bag.error ?? settings.error ?? wallet?.error) throw bag.error ?? settings.error ?? wallet!.error;
     if (!bag.data!.length) return { ok: false, error: ORDER_ERRORS.BAG_EMPTY };
     const now = totals(bag.data!.map(({ quantity, product_variants: { products: p } }) => ({ price: p.price_paise, mrp: p.mrp_paise, baseMinutes: p.base_minutes, qty: quantity })), rule, toFees(settings.data!), 0, payment);
-    if (now.total !== expectedTotal) {
+    if (withCredits(now, wallet?.data?.balance_paise ?? 0).toPay !== expectedToPay) {
       updateTag("catalogue");
-      return { ok: false, error: "Your bag or a price has changed. Check the new total, then place the order again." };
+      return { ok: false, error: "Your bag, a price or your pickd credits have changed. Check the new total, then place the order again." };
     }
 
     const { data, error } = await admin.rpc("place_order", {
       p_user_id: me.userId, p_address_id: addressId, p_payment_method: payment, p_idempotency_key: key, p_coupon_code: coupon,
+      p_use_credits: useCredits === true,
     });
     if (error) {
       const known = ORDER_ERRORS[error.message];
@@ -255,6 +258,14 @@ export async function placeOrder({ key, addressId, payment, coupon, expectedTota
     updateTag("catalogue"); // stock just went down
     return await placed(data as ToPay);
   } catch (e) { return failed("placeOrder", e); }
+}
+
+/** The signed-in shopper's pickd credits, in paise. */
+export async function getCredits(): Promise<Result<{ balance: number }>> {
+  const me = await shopper();
+  if (!me) return SIGNED_OUT;
+  const { data, error } = await me.db.from("wallets").select("balance_paise").maybeSingle();
+  return error ? failed("getCredits", error) : { ok: true, balance: data?.balance_paise ?? 0 };
 }
 
 /** Asks Razorpay whether an order is paid. "waiting" means not yet. */

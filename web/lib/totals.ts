@@ -26,3 +26,15 @@ export function totals(lines: PricedLine[], coupon: Coupon | null, fees: Fees, k
   };
 }
 export type Totals = ReturnType<typeof totals>;
+
+/**
+ * What pickd credits pay towards a bag, and what is left to pay. Credits that cover everything also
+ * drop the cash-on-delivery fee. place_order in the database does the same; the tests check they agree.
+ */
+export function withCredits(t: Totals, balance: number) {
+  const goods = t.total - t.cod;
+  const credits = Math.max(0, Math.min(balance, goods));
+  const full = credits > 0 && credits === goods;
+  const total = full ? goods : t.total;
+  return { credits, full, total, toPay: total - credits };
+}

@@ -93,6 +93,7 @@ export function Header() {
             <Link key={m.label} href={teeHref(m.tab)} onClick={() => { setTab(m.tab, m.label); setDrawer(false); }}>{m.label}</Link>
           ))}
           <Link href="/orders" onClick={() => setDrawer(false)}>My orders</Link>
+          <Link href="/credits" onClick={() => setDrawer(false)}>pickd credits</Link>
         </nav>
         <div className="drawer-foot"><AccountButton className="drawer-link" onOpen={() => setDrawer(false)} /><a href="#">Help</a></div>
       </aside>
