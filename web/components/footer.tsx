@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { Icon } from "./icon";
 import { Logo } from "./logo";
+import { SupportButton } from "./support";
 import { useShop } from "./shop-provider";
 import { TeeLink } from "./tee-link";
 
@@ -30,7 +31,8 @@ export function Footer() {
           <li><Link href="/credits">pickd Credits</Link></li>
           <Links items={["Returns & Refunds"]} />
           <li><button type="button" className="foot-link" onClick={() => setLocationOpen(true)}>Delivery Areas</button></li>
-          <Links items={["FAQ", "Contact Us"]} />
+          <Links items={["FAQ"]} />
+          <li><SupportButton className="foot-link">Contact Us</SupportButton></li>
         </ul></div>
         <div><h3>Company</h3><ul><Links items={["About pickd", "Careers", "Ride with us"]} /></ul></div>
         <div>

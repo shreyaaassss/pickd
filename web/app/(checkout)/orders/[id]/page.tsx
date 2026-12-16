@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { SupportButton } from "@/components/support";
 import { Suspense } from "react";
 import { Countdown } from "@/components/countdown";
 import { Icon } from "@/components/icon";
@@ -71,6 +72,11 @@ async function Order({ params }: Pick<Props, "params">) {
           {o.credits_paise > 0 && !onlyCredits && <><div><span>Order total</span><span>{inr(o.total_paise)}</span></div><div><span>Paid with pickd credits</span><span className="minus">− {inr(o.credits_paise)}</span></div></>}
           <div className="total"><span>{o.payment_method === "cod" && !delivered ? "To pay on delivery" : onlyCredits ? "Paid with pickd credits" : "Total"}</span><span>{inr(onlyCredits ? o.total_paise : rest)}</span></div>
         </div>
+      </div>
+      <div className="box support-box">
+        <h2>Need help with this order?</h2>
+        <p className="tax-note">Talk to a person: call us, or we&apos;ll call you back.</p>
+        <SupportButton orderNo={o.order_no}>Talk to a person</SupportButton>
       </div>
       <div className="btns"><Link className="btn" href="/">Continue shopping</Link><Link className="btn btn-outline" href="/orders">My orders</Link></div>
     </section>

@@ -531,3 +531,39 @@ test("views are counted per day, unknown tees are ignored, and shoppers can't co
     await refuses(/permission denied/, "select * from public.product_views");
   }
 });
+
+test("each shopper gets a daily allowance of chat messages, and only the server can use it", async () => {
+  await as("service_role");
+  const use = (user) => rows("select public.use_chat_message($1, 3) ok", [user]).then((r) => r[0].ok);
+  assert.deepEqual([await use(A), await use(A), await use(A), await use(A), await use(A)], [true, true, true, false, false]);
+  assert.equal(await use(B), true, "one shopper's messages don't use up another's");
+  assert.deepEqual(await rows("select messages from chat_usage where user_id = $1", [A]), [{ messages: 3 }]);
+  await db.query("update chat_usage set day = day - 1 where user_id = $1", [A]);
+  assert.equal(await use(A), true, "a new day starts a new allowance");
+  for (const role of ["anon", "authenticated"]) {
+    await as(role, A);
+    await refuses(/permission denied/, "select public.use_chat_message($1, 1000)", [A]);
+    await refuses(/permission denied/, "select * from chat_usage");
+  }
+});
+
+test("shoppers ask for a call back about their own orders, at most 2 open at once", async () => {
+  const addr = await shop(A, [["CEL-ATHENA-BLK-M", 1]]);
+  const { order_no } = await place(A, addr, { pay: "cod" });
+  await as("service_role");
+  const ask = (user, no, msg = "Where is it?") => rows("select public.request_callback($1, $2, '9876543210', 'order', $3, null) id", [user, no, msg]).then((r) => r[0].id);
+  const first = await ask(A, order_no);
+  await refuses(/ORDER_NOT_FOUND/, "select public.request_callback($1, $2, '9876543210', 'order', 'Hi there', null)", [B, order_no]);
+  await refuses(/violates check/, "select public.request_callback($1, null, '12345', 'order', 'Hi there', null)", [A]);
+  await ask(A, null, "A question");
+  await refuses(/TOO_MANY_OPEN/, "select public.request_callback($1, null, '9876543210', 'other', 'Third', null)", [A]);
+  assert.ok(await ask(B, null), "another shopper isn't held back");
+  await db.query("update support_requests set status = 'done' where id = $1", [first]);
+  assert.ok(await ask(A, null, "Once one is closed, another is allowed"));
+
+  await as("authenticated", B);
+  assert.deepEqual((await rows("select user_id from support_requests")).map((r) => r.user_id), [B], "shoppers see only their own");
+  await refuses(/permission denied/, "update support_requests set status = 'done'");
+  await refuses(/permission denied/, "insert into support_requests (user_id, phone, topic, message) values ($1, '9876543210', 'other', 'hi there')", [B]);
+  await refuses(/permission denied/, "select public.request_callback($1, null, '9876543210', 'other', 'Hi there', null)", [B]);
+});

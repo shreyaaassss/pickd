@@ -2,6 +2,8 @@ import type { Area, Product, Tab } from "./types";
 
 export const HUB = { pin: "411002", name: "Pune City", radiusKm: 30 };
 export const MAX_QTY = 5;
+/** Placeholder while pickd is a demo: shown and dialled as is, so no real call goes through. */
+export const SUPPORT = { phone: "+91 00000 00000", tel: "+910000000000", hours: "9 am to 9 pm, every day" };
 
 export const inr = (paise: number) => "₹" + Math.round(paise / 100).toLocaleString("en-IN");
 export const offPct = (p: Pick<Product, "price" | "mrp">) => Math.round((1 - p.price / p.mrp) * 100);

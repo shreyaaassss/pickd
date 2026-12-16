@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { Suspense } from "react";
 import { HUB, etaFor } from "@/lib/shop";
 import { BagSheet } from "./bag-sheet";
+import { HelpChat } from "./help-chat";
 import { Icon } from "./icon";
 import { Modal } from "./modal";
 import { PinCheck } from "./pin-check";
@@ -21,6 +22,7 @@ export function Overlays() {
   return (
     <>
       <BagSheet />
+      <Suspense><HelpChat /></Suspense>
       {locationOpen && (
         <Modal title="Delivery pincode" onClose={() => setLocationOpen(false)}>
           <PinCheck action="Apply" success={(a) => `Delivering to ${a.name}, ${a.pin} in about ${etaFor(20, a)} minutes.`} />

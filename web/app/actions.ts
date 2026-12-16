@@ -4,6 +4,7 @@
 import { updateTag } from "next/cache";
 import { addressProblems, cleanAddress, type AddressInput } from "@/lib/address";
 import { getCatalogue } from "@/lib/catalogue";
+import { answer, chatReady, type ChatTurn } from "@/lib/chat";
 import { adminDb, shopper } from "@/lib/db";
 import { PAYABLE, closeUnpaidOrder, onlineAmount, razorpayOrderFor, settle, type PayableOrder } from "@/lib/payments";
 import { checkoutSignatureOk, razorpayKeyId } from "@/lib/razorpay";
@@ -258,6 +259,75 @@ export async function placeOrder({ key, addressId, payment, coupon, useCredits, 
     updateTag("catalogue"); // stock just went down
     return await placed(data as ToPay);
   } catch (e) { return failed("placeOrder", e); }
+}
+
+const CHAT_DAILY = 40, CHAT_TURNS = 20, CHAT_CHARS = 1000;
+
+/**
+ * The help chat. The browser sends the conversation so far; the last turn is the shopper's new
+ * message. Only signed-in shoppers can use it, with a daily allowance, because every message costs money.
+ */
+export async function askPickd(turns: ChatTurn[]): Promise<Result<{ reply: string }>> {
+  if (!chatReady()) return { ok: false, error: "The help chat isn't switched on yet." };
+  const me = await shopper();
+  if (!me) return SIGNED_OUT;
+  const recent = Array.isArray(turns) ? turns.slice(-CHAT_TURNS) : [];
+  while (recent.length && recent[0]?.role !== "user") recent.shift();
+  const valid = recent.length > 0 && recent.at(-1)!.role === "user" && recent.every((t, i) =>
+    t?.role === (i % 2 ? "assistant" : "user") && typeof t.text === "string" && t.text.trim().length > 0 && t.text.length <= (t.role === "user" ? CHAT_CHARS : 4000));
+  if (!valid) return { ok: false, error: `Messages can be up to ${CHAT_CHARS} characters.` };
+
+  const { data: allowed, error } = await adminDb().rpc("use_chat_message", { p_user_id: me.userId, p_limit: CHAT_DAILY });
+  if (error) return failed("askPickd (allowance)", error);
+  if (!allowed) return { ok: false, error: "That's all the chat messages for today. Please come back tomorrow." };
+  try {
+    return { ok: true, reply: await answer(me, recent.map((t) => ({ role: t.role, text: t.text.trim() }))) };
+  } catch (e) {
+    return failed("askPickd", e);
+  }
+}
+
+export type SupportTopic = "order" | "payment" | "return" | "size" | "other";
+export type SupportInfo = { phone: string | null; orders: number[]; open: { id: number; phone: string; createdAt: string }[] };
+const TOPICS: SupportTopic[] = ["order", "payment", "return", "size", "other"];
+
+/** What the call-back form starts with: the shopper's latest phone number, recent orders and any open request. */
+export async function getSupportInfo(): Promise<Result<SupportInfo>> {
+  const me = await shopper();
+  if (!me) return SIGNED_OUT;
+  const [address, orders, open] = await Promise.all([
+    me.db.from("addresses").select("phone").order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    me.db.from("orders").select("order_no").order("placed_at", { ascending: false }).limit(10),
+    me.db.from("support_requests").select("id, phone, created_at").eq("status", "open").order("created_at"),
+  ]);
+  const error = address.error ?? orders.error ?? open.error;
+  if (error) return failed("getSupportInfo", error);
+  return { ok: true, phone: address.data?.phone ?? null, orders: orders.data!.map((o) => o.order_no),
+    open: open.data!.map((r) => ({ id: r.id, phone: r.phone, createdAt: r.created_at })) };
+}
+
+/** Asks pickd to call the shopper back. The help chat passes its conversation so staff can read it first. */
+export async function requestCallback(input: { orderNo: number | null; phone: string; topic: SupportTopic; message: string; chat?: ChatTurn[] }): Promise<Result<{ id: number }>> {
+  const me = await shopper();
+  if (!me) return SIGNED_OUT;
+  const phone = String(input?.phone ?? "").replace(/[\s-]/g, "").replace(/^(\+91|0)/, "");
+  const message = String(input?.message ?? "").trim();
+  if (!/^[6-9]\d{9}$/.test(phone)) return { ok: false, error: "Enter a 10-digit Indian mobile number" };
+  if (!TOPICS.includes(input.topic)) return { ok: false, error: "Choose what it's about" };
+  if (message.length < 3 || message.length > 1000) return { ok: false, error: "Tell us a little about the problem (up to 1,000 characters)" };
+  const orderNo = input.orderNo === null ? null : Number(input.orderNo);
+  if (orderNo !== null && !Number.isSafeInteger(orderNo)) return { ok: false, error: "Choose one of your orders" };
+  const chat = Array.isArray(input.chat)
+    ? input.chat.slice(-20).filter((t) => (t?.role === "user" || t?.role === "assistant") && typeof t.text === "string").map((t) => ({ role: t.role, text: t.text.slice(0, 2000) }))
+    : null;
+
+  const { data, error } = await adminDb().rpc("request_callback", {
+    p_user_id: me.userId, p_order_no: orderNo, p_phone: phone, p_topic: input.topic, p_message: message, p_chat: chat?.length ? chat : null,
+  });
+  if (error?.message === "ORDER_NOT_FOUND") return { ok: false, error: "Choose one of your orders" };
+  if (error?.message === "TOO_MANY_OPEN") return { ok: false, error: "You already have call-backs waiting. We'll ring you soon." };
+  if (error) return failed("requestCallback", error);
+  return { ok: true, id: data as number };
 }
 
 /** Counts one view of a tee for recommendations. The browser sends it at most once a day per tee. */
