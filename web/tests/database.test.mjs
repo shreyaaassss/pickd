@@ -567,3 +567,33 @@ test("shoppers ask for a call back about their own orders, at most 2 open at onc
   await refuses(/permission denied/, "insert into support_requests (user_id, phone, topic, message) values ($1, '9876543210', 'other', 'hi there')", [B]);
   await refuses(/permission denied/, "select public.request_callback($1, null, '9876543210', 'other', 'Hi there', null)", [B]);
 });
+
+test("brand applications: checked by the database, one waiting per person, approval makes the brand and its owner", async () => {
+  await as("service_role");
+  const app = (user, gstin = "27AAPFU0939F1ZV", pan = "AAPFU0939F", extra = "") => db.query(`insert into brand_applications
+    (user_id, brand_name, legal_name, pan, gstin, contact_name, contact_phone, contact_email, pickup_line1, pickup_line2, pickup_pincode, about, gst_doc, authorised)
+    values ($1, 'Urban Tee', 'Urban Tee LLP', $3, $2, 'Asha', '9876543210', 'asha@example.com', 'Shop 4, Lane 2', 'Baner Road', '411045',
+            'Graphic tees made in Pune${extra}', 'applications/x/1.pdf', true) returning id`, [user, gstin, pan]).then((r) => r.rows[0].id);
+  await refuses(/violates check/, "insert into brand_applications (user_id, brand_name, legal_name, pan, gstin, contact_name, contact_phone, contact_email, pickup_line1, pickup_line2, pickup_pincode, about, gst_doc, authorised) values ('u', 'Urban Tee', 'Urban Tee LLP', 'AAPFU0939G', '27AAPFU0939F1ZV', 'Asha', '9876543210', 'a@b.co', 'Shop 4', 'Baner', '411045', 'Graphic tees made in Pune', 'applications/x', true)");
+  await refuses(/violates foreign key/, "insert into brand_applications (user_id, brand_name, legal_name, pan, gstin, contact_name, contact_phone, contact_email, pickup_line1, pickup_line2, pickup_pincode, about, gst_doc, authorised) values ('u', 'Urban Tee', 'Urban Tee LLP', 'AAPFU0939F', '27AAPFU0939F1ZV', 'Asha', '9876543210', 'a@b.co', 'Shop 4', 'Baner', '110001', 'Graphic tees made in Pune', 'applications/x', true)");
+
+  const first = await app(A);
+  const fails = async (re, run, why) => { await db.exec("savepoint s"); await assert.rejects(run(), re, why); await db.exec("rollback to s"); };
+  await fails(/brand_applications_one_open/, () => app(A, "29AAGCB7383J1Z4", "AAGCB7383J"), "one waiting application per person");
+  await fails(/brand_applications_one_gstin/, () => app(B), "the same business can't apply twice at once");
+
+  const brand = (await rows("select public.approve_brand_application($1, 'urban-tee', 'UTE', 'staff') id", [first]))[0].id;
+  assert.deepEqual(await rows("select slug, name, status from brands where id = $1", [brand]), [{ slug: "urban-tee", name: "Urban Tee", status: "active" }]);
+  assert.deepEqual(await rows("select user_id, role from brand_members where brand_id = $1", [brand]), [{ user_id: A, role: "owner" }]);
+  await refuses(/APPLICATION_NOT_WAITING/, "select public.approve_brand_application($1, 'other', 'OTH', 'staff')", [first]);
+  const second = await app(B, "29AAGCB7383J1Z4", "AAGCB7383J");
+  await refuses(/BRAND_TAKEN/, "select public.approve_brand_application($1, 'urban-tee', 'XYZ', 'staff')", [second]);
+  await refuses(/violates check/, "update brand_applications set status = 'rejected' where id = $1", [second]);
+  await db.query("update brand_applications set status = 'rejected', reject_reason = 'GST is cancelled' where id = $1", [second]);
+  assert.ok(await app(B, "29AAGCB7383J1Z4", "AAGCB7383J"), "after a rejection they can apply again");
+
+  await as("authenticated", B);
+  assert.deepEqual((await rows("select user_id from brand_applications")).map((r) => r.user_id), [B, B], "applicants see only their own");
+  await refuses(/permission denied/, "update brand_applications set status = 'approved'");
+  await refuses(/permission denied/, "select public.approve_brand_application(1, 'x', 'XX', 'me')");
+});

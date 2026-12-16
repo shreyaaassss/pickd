@@ -34,7 +34,7 @@ export function Footer() {
           <Links items={["FAQ"]} />
           <li><SupportButton className="foot-link">Contact Us</SupportButton></li>
         </ul></div>
-        <div><h3>Company</h3><ul><Links items={["About pickd", "Careers", "Ride with us"]} /></ul></div>
+        <div><h3>Company</h3><ul><Links items={["About pickd", "Careers"]} /><li><Link href="/sell">Sell on pickd</Link></li><Links items={["Ride with us"]} /></ul></div>
         <div>
           <h3>Get the app</h3>
           <a href="#" className="store-btn"><Icon name="apple" className="fill" /><span><small>Download on the</small><b>App Store</b></span></a>
