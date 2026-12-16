@@ -1,10 +1,12 @@
 import Image from "next/image";
 import { Hero } from "@/components/hero";
 import { Icon } from "@/components/icon";
+import { ProductCard } from "@/components/product-card";
 import { TeeGrid } from "@/components/tee-grid";
 import { TeeLink } from "@/components/tee-link";
 import { getCatalogue } from "@/lib/catalogue";
-import { offPct } from "@/lib/shop";
+import { getRanking } from "@/lib/ranking";
+import { offPct, trending } from "@/lib/shop";
 import type { Tab } from "@/lib/types";
 
 const STYLES: { tab: Tab; img: string; label: string }[] = [
@@ -22,7 +24,7 @@ const PROMISES = [
 ];
 
 export default async function Home() {
-  const { products } = await getCatalogue();
+  const [{ products }, rank] = await Promise.all([getCatalogue(), getRanking()]);
   return (
     <main id="main">
       <Hero />
@@ -47,6 +49,14 @@ export default async function Home() {
           </TeeLink>
         ))}
       </section>
+      {/* Only once views, sales or reviews set some tees apart; until then it would repeat the grid below */}
+      {new Set(rank.values()).size > 1 && <section className="section" aria-labelledby="trendTitle">
+        <div className="wrap trend-head">
+          <span className="eyebrow">Popular right now</span>
+          <h2 className="split-title" id="trendTitle"><span>Trending</span> <b>now</b></h2>
+        </div>
+        <div className="grid">{trending(products, rank).slice(0, 4).map((p, i) => <ProductCard key={p.slug} product={p} index={i} />)}</div>
+      </section>}
       <TeeGrid />
       <section className="promise wrap" aria-label="Why pickd">
         {PROMISES.map(([icon, title, text]) => <div key={icon}><Icon name={icon} /><span><b>{title}</b>{text}</span></div>)}

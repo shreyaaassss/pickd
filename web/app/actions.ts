@@ -260,6 +260,13 @@ export async function placeOrder({ key, addressId, payment, coupon, useCredits, 
   } catch (e) { return failed("placeOrder", e); }
 }
 
+/** Counts one view of a tee for recommendations. The browser sends it at most once a day per tee. */
+export async function recordView(slug: string): Promise<void> {
+  if (typeof slug !== "string" || !/^[a-z0-9-]{1,80}$/.test(slug)) return;
+  const { error } = await adminDb().rpc("record_view", { p_slug: slug });
+  if (error) console.error(`pickd: could not count a view: ${error.message}`);
+}
+
 /** The signed-in shopper's pickd credits, in paise. */
 export async function getCredits(): Promise<Result<{ balance: number }>> {
   const me = await shopper();

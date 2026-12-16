@@ -468,3 +468,66 @@ test("shoppers see only their own credits and can't give, move or change any", a
   await refuses(/permission denied/, "select * from wallets");
   await refuses(/permission denied/, "select * from wallet_entries");
 });
+
+// ---------- Recommendations ----------
+const ranking = () => rows("select * from public.ranked_products()");
+const rankOf = async (slug) => (await ranking()).findIndex((r) => r.slug === slug);
+const view = (slug, times = 1) => Promise.all(Array.from({ length: times }, () => db.query("select public.record_view($1)", [slug])));
+
+// Every size of every tee in stock, so only the activity in each test differs
+const level = async () => { await as("service_role"); await db.exec("update product_variants set stock = 10"); };
+const skuOf = async (slug) => (await rows("select v.sku from product_variants v join products p on p.id = v.product_id where p.slug = $1 order by v.position limit 1", [slug]))[0].sku;
+
+test("with no activity, tees rank by how many sizes are left, and sold-out tees go last", async () => {
+  await level();
+  assert.equal(new Set((await ranking()).map((x) => x.score)).size, 1, "all level");
+  await db.query("update product_variants set stock = 0 where sku like 'CEL-ATHENA-%'");
+  await db.query("update product_variants set stock = 0 where sku = $1", [await skuOf("horses")]);
+  const r = await ranking();
+  assert.equal(r.at(-1).slug, "athena");
+  assert.equal(Number(r.at(-1).score), 0);
+  assert.equal(r.at(-2).slug, "horses", "one size sold out");
+});
+
+test("views, sales and good reviews each move a tee up", async () => {
+  await level();
+  await view("horses", 5);
+  assert.equal(await rankOf("horses"), 0, "most viewed");
+  const addr = await shop(A, [[await skuOf("athena"), 1]]);
+  await place(A, addr, { pay: "cod" });
+  await as("service_role");
+  assert.equal(await rankOf("athena"), 0, "a sale counts for more than a few views");
+  assert.equal(await rankOf("horses"), 1);
+  await db.query(`insert into reviews (user_id, product_id, brand_id, size, rating, author_name, status)
+    select 'u' || g, p.id, p.brand_id, 'M', 5, 'Fan', 'approved' from products p, generate_series(1, 4) g where p.slug = 'chamomile'`);
+  const r = await ranking();
+  assert.equal(r[2].slug, "chamomile", "well rated beats unrated");
+  assert.equal(Number(r[2].rating), 4.57, "4 five-star reviews, pulled towards 4");
+});
+
+test("cancelled and unpaid orders don't count as sales, and old ones fade out", async () => {
+  const sku = "CEL-ATHENA-BLK-M";
+  const addr = await shop(A, [[sku, 2]]);
+  const o = await place(A, addr, { pay: "card" });
+  await as("service_role");
+  assert.equal(o.status, "awaiting_payment");
+  assert.equal((await ranking()).find((r) => r.slug === "athena").sold, 0, "unpaid");
+  await db.query("update orders set status = 'placed' where id = $1", [o.id]);
+  assert.equal((await ranking()).find((r) => r.slug === "athena").sold, 2);
+  assert.equal((await rows("select * from ranked_products(now() + interval '31 days')")).find((r) => r.slug === "athena").sold, 0, "older than 30 days");
+  await db.query("update orders set status = 'cancelled' where id = $1", [o.id]);
+  assert.equal((await ranking()).find((r) => r.slug === "athena").sold, 0, "cancelled");
+});
+
+test("views are counted per day, unknown tees are ignored, and shoppers can't count or read them", async () => {
+  await as("service_role");
+  await view("athena", 3); await view("no-such-tee");
+  assert.deepEqual(await rows("select v.views from product_views v join products p on p.id = v.product_id"), [{ views: 3 }]);
+  assert.equal((await rows("select * from ranked_products(now() + interval '15 days')")).find((r) => r.slug === "athena").views, 0, "older than 14 days");
+  for (const role of ["anon", "authenticated"]) {
+    await as(role, role === "anon" ? null : A);
+    await refuses(/permission denied/, "select public.record_view('athena')");
+    await refuses(/permission denied/, "select * from public.ranked_products()");
+    await refuses(/permission denied/, "select * from public.product_views");
+  }
+});

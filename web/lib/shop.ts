@@ -12,11 +12,18 @@ export const notServed = (pin: string) =>
 
 const tagsOf = (p: Product) => [p.colour, p.printSide];
 export const inTab = (p: Product, tab: Tab) => tab === "all" || tagsOf(p).includes(tab);
-/** Most similar first: same print side and colour, then the rest. */
-export const similarTo = (p: Product, all: Product[]) => {
-  const score = (x: Product) => tagsOf(p).filter((t) => tagsOf(x).includes(t)).length;
-  return all.filter((x) => x.slug !== p.slug).sort((a, b) => score(b) - score(a));
+/**
+ * Most similar first (same print side and colour), then the most recommended. Tees with nothing
+ * left to buy are left out.
+ */
+export const similarTo = (p: Product, all: Product[], rank: ReadonlyMap<string, number> = new Map()) => {
+  const shared = (x: Product) => tagsOf(p).filter((t) => tagsOf(x).includes(t)).length;
+  return all.filter((x) => x.slug !== p.slug && x.sizes.some((s) => s.stock > 0))
+    .sort((a, b) => shared(b) - shared(a) || (rank.get(b.slug) ?? 0) - (rank.get(a.slug) ?? 0));
 };
+/** Most recommended first, leaving out tees with nothing left to buy. */
+export const trending = (all: Product[], rank: ReadonlyMap<string, number>) =>
+  all.filter((x) => x.sizes.some((s) => s.stock > 0)).sort((a, b) => (rank.get(b.slug) ?? 0) - (rank.get(a.slug) ?? 0));
 export const teeHref = (tab: Tab) => `/#tees${tab === "all" ? "" : `-${tab}`}`;
 
 export const fmtPhone = (p: string) => `+91 ${p.slice(0, 5)} ${p.slice(5)}`;
