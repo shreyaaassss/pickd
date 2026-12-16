@@ -75,3 +75,7 @@ html { --font: var(--font-inter-tight), system-ui, -apple-system, "Segoe UI", Ro
 .credit-list small { color: var(--c-muted); font-size: 13px; }
 .credit-list b { flex-shrink: 0; font-variant-numeric: tabular-nums; }
 .credit-list .minus { color: var(--c-ok); }
+
+/* Demo notice, while pickd is a portfolio project */
+.demo-notice { padding: 8px var(--gutter, 16px); background: #f1f1ef; color: #111; border-bottom: 1px solid #e2e2e0; font-size: 13px; line-height: 1.4; text-align: center; }
+.demo-notice b { font-weight: 700; }

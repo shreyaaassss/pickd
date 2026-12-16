@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { ClerkProvider } from "@clerk/nextjs";
 import { Inter_Tight } from "next/font/google";
+import { DemoNotice } from "@/components/demo-notice";
 import { Overlays } from "@/components/overlays";
 import { ShopProvider } from "@/components/shop-provider";
 import { SkipLink } from "@/components/skip-link";
@@ -29,6 +30,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           <ShopProvider catalogue={await getCatalogue()}>
             <Sprite />
             <SkipLink />
+            <DemoNotice />
             {children}
             <Overlays />
           </ShopProvider>
