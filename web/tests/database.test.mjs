@@ -597,3 +597,40 @@ test("brand applications: checked by the database, one waiting per person, appro
   await refuses(/permission denied/, "update brand_applications set status = 'approved'");
   await refuses(/permission denied/, "select public.approve_brand_application(1, 'x', 'XX', 'me')");
 });
+
+test("brand products: saved in one step, checked, and hidden from shoppers until approved", async () => {
+  await as("service_role");
+  const brand = (await rows("insert into brands (slug, name, sku_prefix, status) values ('urban', 'Urban', 'URB', 'active') returning id"))[0].id;
+  const base = { slug: "urban-moon", name: "Moon", colour: "Black", print_side: "back", details: { intro: "A tee" }, price: 99900, mrp: 99900,
+    status: "in_review", design_source: "own", rights_by: A, sku_prefix: "URB",
+    sizes: [{ size: "M", stock: 5 }, { size: "L", stock: 0 }], images: [{ side: "front", path: "brands/1/a.jpg" }] };
+  const save = (id, p) => rows("select public.save_brand_product($1, $2, $3) id", [brand, id, JSON.stringify(p)]).then((r) => r[0].id);
+
+  const id = await save(null, base);
+  assert.deepEqual(await rows("select status, design_source, submitted_at is not null sent from products where id = $1", [id]), [{ status: "in_review", design_source: "own", sent: true }]);
+  assert.deepEqual((await rows("select sku, stock from product_variants where product_id = $1 order by position", [id])), [{ sku: `URB-${id}-M`, stock: 5 }, { sku: `URB-${id}-L`, stock: 0 }]);
+
+  await as("anon");
+  assert.equal((await rows("select 1 from products where id = $1", [id])).length, 0, "shoppers can't see it while in review");
+  await as("service_role");
+
+  // Edits replace sizes; images kept when not sent
+  await save(id, { ...base, sizes: [{ size: "S", stock: 3 }], images: null });
+  assert.deepEqual(await rows("select size from product_variants where product_id = $1", [id]), [{ size: "S" }]);
+  assert.equal((await rows("select 1 from product_images where product_id = $1", [id])).length, 1);
+
+  const fail = async (re, run) => { await db.exec("savepoint p"); await assert.rejects(run(), re); await db.exec("rollback to p"); };
+  await fail(/products_licence_given/, () => save(null, { ...base, slug: "urban-lic", design_source: "licensed" }));
+  await fail(/products_rights_given/, () => save(null, { ...base, slug: "urban-none", design_source: null }));
+  await fail(/PRODUCT_NOT_FOUND/, () => rows("select public.save_brand_product(1, $1, $2)", [id, JSON.stringify(base)]));
+  await fail(/products_rejected_note/, () => rows("update products set status = 'rejected' where id = $1", [id]));
+
+  await db.query("update products set status = 'active' where id = $1", [id]);
+  await fail(/PRODUCT_LOCKED/, () => save(id, base));
+  await as("anon");
+  assert.equal((await rows("select 1 from products where id = $1", [id])).length, 1, "on sale once approved");
+
+  await as("authenticated", A);
+  await refuses(/permission denied/, "select public.save_brand_product(1, null, '{}')");
+  await refuses(/permission denied/, "select * from design_reports");
+});

@@ -44,8 +44,8 @@ async function Apply() {
   if (data?.status === "approved") return (
     <div className="box sell-status" role="status">
       <Icon name="check" /><h2>{data.brand_name} is approved</h2>
-      <p>Welcome to pickd. Adding your products from a brand dashboard is coming next; we&apos;ll email you when it&apos;s ready.</p>
-      <div className="btns"><Link className="btn btn-outline" href="/">Back to the shop</Link></div>
+      <p>Welcome to pickd. Add your products, sizes and stock from your brand dashboard.</p>
+      <div className="btns"><Link className="btn" href="/brand">Open brand dashboard</Link></div>
     </div>
   );
   return (

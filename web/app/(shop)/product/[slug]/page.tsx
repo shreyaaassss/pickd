@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ProductCard } from "@/components/product-card";
 import { ProductView } from "@/components/product-view";
+import { ReportDesign } from "@/components/report-design";
 import { ReviewSection } from "@/components/reviews";
 import { TeeLink } from "@/components/tee-link";
 import { ViewCounter } from "@/components/view-counter";
@@ -45,10 +46,11 @@ async function Product({ params }: Pick<Props, "params">) {
     <>
       <main id="main" className="wrap">
         <nav className="crumbs" aria-label="Breadcrumb">
-          <Link href="/">Home</Link><span aria-hidden="true">/</span><TeeLink tab="all">Celestial Store</TeeLink><span aria-hidden="true">/</span><span aria-current="page">{product.name}</span>
+          <Link href="/">Home</Link><span aria-hidden="true">/</span><TeeLink tab="all">{product.brand === "Celestial" ? "Celestial Store" : "All tees"}</TeeLink><span aria-hidden="true">/</span><span aria-current="page">{product.name}</span>
         </nav>
         <ViewCounter slug={product.slug} />
         <ProductView key={product.slug} product={product} rating={{ average: reviews.average, total: reviews.total }} />
+        <div className="report-design-row">Sold by {product.brand}. <ReportDesign slug={product.slug} name={product.name} /></div>
       </main>
       <ReviewSection slug={product.slug} name={product.name} reviews={reviews} />
       <section className="section" aria-labelledby="alsoTitle">

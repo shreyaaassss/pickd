@@ -81,8 +81,8 @@ insert into public.service_areas (pincode, name, distance_km) values
   ('412307', 'Manjari', 12.8),
   ('412308', 'Phursungi', 13.6);
 
-insert into public.products (brand_id, slug, name, colour, print_side, details, price_paise, mrp_paise, base_minutes, status)
-select b.id, x.slug, x.name, x.colour, x.print_side, x.details, x.price, x.mrp, x.mins, 'active'
+insert into public.products (brand_id, slug, name, colour, print_side, details, price_paise, mrp_paise, base_minutes, status, design_source)
+select b.id, x.slug, x.name, x.colour, x.print_side, x.details, x.price, x.mrp, x.mins, 'active', 'own'
 from public.brands b, (values
   ('celestial', 'Celestial Oversized Tee', 'white', 'back', '{"intro":"From Celestial, our in-house graphic tee label. Heavyweight white cotton with a large back print with a small chest logo, cut oversized with dropped shoulders.","fit":["Fit: Oversized — pick your usual size for a relaxed drape, one size down for a closer fit","Model is 6''0\" and wears size L"],"spec":["Fabric: 100% cotton, 240 GSM","Neck: Ribbed crew","Sleeve: Half sleeve, dropped shoulder","Print: Back, screen-printed"],"care":["Machine wash cold, inside out","Do not iron on the print"]}'::jsonb, 119900, 199900, 24),
   ('im-art', 'I''m Art Oversized Tee', 'black', 'front', '{"intro":"From Celestial, our in-house graphic tee label. Heavyweight black cotton with a front print, cut oversized with dropped shoulders.","fit":["Fit: Oversized — pick your usual size for a relaxed drape, one size down for a closer fit","Model is 6''0\" and wears size L"],"spec":["Fabric: 100% cotton, 240 GSM","Neck: Ribbed crew","Sleeve: Half sleeve, dropped shoulder","Print: Front, screen-printed"],"care":["Machine wash cold, inside out","Do not iron on the print"]}'::jsonb, 99900, 169900, 21),

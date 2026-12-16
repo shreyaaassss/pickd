@@ -12,6 +12,10 @@ type Row = {
   product_variants: { sku: string; size: string; stock: number; held: number; position: number }[];
 };
 
+/** Celestial's photos ship with the site; brands' photos live in Supabase storage. */
+export const photoUrl = (path: string) =>
+  path.startsWith("brands/") ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/product-photos/${path}` : `/${path}`;
+
 /** Coupons shown to everyone in the bag. Any other active code works too, but must be typed in. */
 const ADVERTISED = ["PICKD10", "FIRST100"];
 
@@ -44,7 +48,7 @@ export async function getCatalogue(): Promise<Catalogue> {
     products: products.data!.map((p) => ({
       slug: p.slug, name: p.name, brand: p.brands.name, colour: p.colour, printSide: p.print_side,
       price: p.price_paise, mrp: p.mrp_paise, baseMinutes: p.base_minutes, details: p.details,
-      views: p.product_images.map((v) => ({ side: v.side, src: `/${v.path}` })),
+      views: p.product_images.map((v) => ({ side: v.side, src: photoUrl(v.path) })),
       sizes: p.product_variants.map(({ sku, size, stock, held }) => ({ sku, size, stock: Math.max(0, stock - held) })),
     })),
     areas: areas.data!.map((a) => ({ pin: a.pincode, name: a.name, km: Number(a.distance_km) })),

@@ -24,3 +24,15 @@ export async function requireAccess(need: Need): Promise<Access> {
   if (!me || !can(me, need)) notFound();
   return me;
 }
+
+/** The brands this person manages. Staff see every active brand, to help out. */
+export async function myBrands() {
+  const me = await getAccess();
+  if (!me) return null;
+  const staff = me.roles.includes("admin") || me.roles.includes("staff");
+  let q = adminDb().from("brands").select("id, slug, name").eq("status", "active").order("id");
+  if (!staff) q = q.in("id", me.brands.map((b) => b.id));
+  const { data, error } = await q;
+  if (error) throw new Error(`Could not load your brands: ${error.message}`);
+  return data;
+}

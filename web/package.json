@@ -16,6 +16,7 @@
     "credits": "node --env-file=.env scripts/credits.mjs",
     "support": "node --env-file=.env scripts/support.mjs",
     "brands": "node --env-file=.env scripts/brands.mjs",
+    "products": "node --env-file=.env scripts/products.mjs",
     "make-seed": "node scripts/make-seed.mjs"
   },
   "dependencies": {

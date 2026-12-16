@@ -37,8 +37,8 @@ insert into public.coupons (code, description, min_subtotal_paise, percent_off, 
 insert into public.service_areas (pincode, name, distance_km) values
 ${list(areas)};
 
-insert into public.products (brand_id, slug, name, colour, print_side, details, price_paise, mrp_paise, base_minutes, status)
-select b.id, x.slug, x.name, x.colour, x.print_side, x.details, x.price, x.mrp, x.mins, 'active'
+insert into public.products (brand_id, slug, name, colour, print_side, details, price_paise, mrp_paise, base_minutes, status, design_source)
+select b.id, x.slug, x.name, x.colour, x.print_side, x.details, x.price, x.mrp, x.mins, 'active', 'own'
 from public.brands b, (values
 ${list(rows.products)}
 ) as x (slug, name, colour, print_side, details, price, mrp, mins)
